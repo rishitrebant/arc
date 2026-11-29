@@ -112,7 +112,7 @@ final class WaterActivity: ObservableObject {
 
     var compactSize: CGSize {
         CGSize(
-            width: DesignTokens.FileDropMetrics.notchWidth + 2 * 80,
+            width: DesignTokens.FileDropMetrics.notchWidth + 2 * 88,
             height: DesignTokens.StatusPillMetrics.compactHeight
         )
     }
@@ -158,7 +158,8 @@ private struct WaterIslandView: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            .padding(.horizontal, 14)
+            .padding(.leading, 16)
+            .padding(.trailing, 20)
             .frame(width: activity.compactSize.width, height: activity.compactSize.height)
         }
         .frame(width: DesignTokens.sharedCanvasSize.width, height: DesignTokens.sharedCanvasSize.height, alignment: .top)

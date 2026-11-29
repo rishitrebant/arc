@@ -37,17 +37,17 @@ struct LauncherTopBar: View {
 
                 Spacer(minLength: 0)
             }
-            .frame(width: 112)
+            .frame(width: 100)
 
             Spacer(minLength: DesignTokens.FileDropMetrics.notchWidth)
 
             // Right of the notch, outward: the water ring, the connected
             // devices, and this Mac last, in the far corner.
-            HStack(spacing: 9) {
+            HStack(spacing: 6) {
 
                 if let water = activity.water {
                     WaterCountdown(water: water)
-                        .padding(.leading, 10)
+                        .padding(.leading, 4)
                 }
 
                 Spacer(minLength: 0)
@@ -58,7 +58,7 @@ struct LauncherTopBar: View {
                     }
                 }
             }
-            .frame(width: 112)
+            .frame(width: 100)
         }
         .padding(.horizontal, DesignTokens.LauncherMetrics.edgePadding)
         .frame(height: DesignTokens.FileDropMetrics.notchKeepClearHeight)
@@ -179,7 +179,7 @@ private struct BatteryDot: View {
                 .font(.system(size: 8, weight: .medium))
                 .foregroundStyle(DesignTokens.Color.primaryText)
         }
-        .frame(width: 22, height: 22)
+        .frame(width: 20, height: 20)
         .help("\(item.name) — \(item.percent)%")
         .accessibilityLabel("\(item.name), \(item.percent) percent")
     }

@@ -25,6 +25,7 @@ struct MusicIslandView: View {
 
     @StateObject private var outputDeviceManager = AudioOutputDeviceManager()
     @StateObject private var systemVolume = SystemVolumeControl()
+    @StateObject private var shuffle = ShuffleControl()
     @State private var uiIsPlaying: Bool
 
     // MARK: - Skip Button "Leapfrog" Animation
@@ -649,12 +650,11 @@ struct MusicIslandView: View {
                 nextButton
 
                 airplayButton
-
-
-                sourceAppButton
-
-
+                shuffleButton
                 volumeRow
+
+
+                libraryJumpButton
             }
 
         }
@@ -2882,6 +2882,69 @@ struct MusicIslandView: View {
         .allowsHitTesting(isExpanded)
     }
 
+    // MARK: - Shuffle
+
+    /// Shuffle, as in Apple Music: a soft rounded highlight sits behind
+    /// the glyph while it's on, and the glyph gives a small bounce.
+    private var shuffleButton: some View {
+
+        Image(systemName: "shuffle")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(shuffle.isOn ? Color.white : Color.white.opacity(0.55))
+            .symbolEffect(.bounce, value: shuffle.isOn)
+            .frame(width: 32, height: 28)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(shuffle.isOn ? 0.22 : 0))
+            )
+            .contentShape(Rectangle())
+            .position(
+                x: DesignTokens.MusicMetrics.expandedWidth - airplayCenter.x,
+                y: airplayCenter.y
+            )
+            .fadeOnly(
+                isVisible: isExpanded,
+                delay: isExpanded ? 0.14 : 0,
+                duration: 0.25
+            )
+            .allowsHitTesting(isExpanded)
+            .onTapGesture {
+                shuffle.toggle(for: activity.playbackState?.app)
+            }
+            .task(id: isExpanded) {
+                if isExpanded { await shuffle.refresh(for: activity.playbackState?.app) }
+            }
+            .animation(.spring(duration: 0.3, bounce: 0.2), value: shuffle.isOn)
+            .accessibilityLabel("Shuffle")
+    }
+
+    // MARK: - Library
+
+    /// To your Apple Music library, in the launcher.
+    private var libraryJumpButton: some View {
+
+        Image(systemName: "music.note.list")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(DesignTokens.Color.primaryText)
+            .frame(width: 30, height: 30)
+            .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+            .contentShape(Circle())
+            .position(
+                x: DesignTokens.MusicMetrics.expandedWidth - 36,
+                y: 204
+            )
+            .fadeOnly(
+                isVisible: isExpanded,
+                delay: isExpanded ? 0.16 : 0,
+                duration: 0.25
+            )
+            .allowsHitTesting(isExpanded)
+            .onTapGesture {
+                NotificationCenter.default.post(name: .islandOpenLibrary, object: nil)
+            }
+            .accessibilityLabel("Music library")
+    }
+
     // MARK: - Source app
 
     /// The app the music is coming from, as a muted monochrome mark on the
@@ -2896,11 +2959,11 @@ struct MusicIslandView: View {
                     .scaledToFit()
             }
         }
-        .frame(width: 30, height: 30)
+        .frame(width: 24, height: 24)
         .contentShape(Rectangle())
         .position(
-            x: DesignTokens.MusicMetrics.expandedWidth - airplayCenter.x,
-            y: airplayCenter.y
+            x: DesignTokens.MusicMetrics.expandedWidth - 32,
+            y: 18
         )
         .fadeOnly(
             isVisible: isExpanded,

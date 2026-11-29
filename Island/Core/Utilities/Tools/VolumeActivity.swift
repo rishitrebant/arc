@@ -175,7 +175,6 @@ final class VolumeActivity: ObservableObject {
         // With something already on the island, that opens and carries
         // the volume bar itself (like Apple Music) — no pill over it.
         if hasActivityOnIsland() {
-            NotificationCenter.default.post(name: .islandVolumeOnActivity, object: nil)
             return
         }
 

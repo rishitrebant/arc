@@ -219,7 +219,7 @@ final class NextUpActivity: ObservableObject {
 
     var shadowAccent: Color? { nil }
 
-    var compactSize: CGSize { CGSize(width: 340, height: max(74, DesignTokens.FileDropMetrics.notchKeepClearHeight + 1 + 34 + 8)) }
+    var compactSize: CGSize { CGSize(width: DesignTokens.DeviceCard.width, height: max(74, DesignTokens.FileDropMetrics.notchKeepClearHeight + 1 + 34 + 8)) }
 
     var expandedSize: CGSize { compactSize }
 
@@ -279,7 +279,7 @@ private struct NextUpIslandView: View {
                         .foregroundStyle(DesignTokens.Color.primaryText)
                         .lineLimit(1)
                 }
-                .frame(width: 340 - 18 - 46 - 12 - 18 - 34 - 10, alignment: .leading)
+                .frame(width: activity.compactSize.width - 18 - 46 - 12 - 18 - 34 - 10, alignment: .leading)
                 .offset(x: 18 + 46 + 12, y: DesignTokens.FileDropMetrics.notchKeepClearHeight + 1)
 
                 Button {
@@ -293,7 +293,7 @@ private struct NextUpIslandView: View {
                 }
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityLabel("Skip to next song")
-                .offset(x: 340 - 18 - 34, y: 20)
+                .offset(x: activity.compactSize.width - 18 - 34, y: 20)
             }
             .frame(width: activity.compactSize.width, height: activity.compactSize.height, alignment: .topLeading)
         }

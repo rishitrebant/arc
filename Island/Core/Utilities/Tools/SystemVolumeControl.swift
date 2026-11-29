@@ -16,6 +16,96 @@ final class SystemVolumeControl: ObservableObject {
 
     private static let volumeSelector = AudioObjectPropertySelector(0x766D7663)   // 'vmvc' — virtual main volume
 
+    private var watchedDevice = AudioObjectID(kAudioObjectUnknown)
+    private var deviceBlock: AudioObjectPropertyListenerBlock?
+    private var defaultBlock: AudioObjectPropertyListenerBlock?
+
+    init() {
+
+        refresh()
+        watchDefaultDevice()
+
+        // Follow the default output when it changes (headphones in…).
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            Task { @MainActor in
+                self?.watchDefaultDevice()
+                self?.refresh()
+            }
+        }
+
+        defaultBlock = block
+
+        AudioObjectAddPropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main, block
+        )
+    }
+
+    deinit {
+
+        if let block = defaultBlock {
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(
+                AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main, block
+            )
+        }
+
+        if watchedDevice != kAudioObjectUnknown, let block = deviceBlock {
+            for selector in [Self.volumeSelector, kAudioDevicePropertyMute] {
+                var address = AudioObjectPropertyAddress(
+                    mSelector: selector,
+                    mScope: kAudioDevicePropertyScopeOutput,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                AudioObjectRemovePropertyListenerBlock(watchedDevice, &address, DispatchQueue.main, block)
+            }
+        }
+    }
+
+    /// Listens to the output device itself, so the slider follows the
+    /// volume keys (and anything else that moves it).
+    private func watchDefaultDevice() {
+
+        if watchedDevice != kAudioObjectUnknown, let block = deviceBlock {
+            for selector in [Self.volumeSelector, kAudioDevicePropertyMute] {
+                var address = AudioObjectPropertyAddress(
+                    mSelector: selector,
+                    mScope: kAudioDevicePropertyScopeOutput,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                AudioObjectRemovePropertyListenerBlock(watchedDevice, &address, DispatchQueue.main, block)
+            }
+        }
+
+        guard let device = defaultOutputDevice() else { return }
+
+        watchedDevice = device
+
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            Task { @MainActor in self?.refresh() }
+        }
+
+        deviceBlock = block
+
+        for selector in [Self.volumeSelector, kAudioDevicePropertyMute] {
+            var address = AudioObjectPropertyAddress(
+                mSelector: selector,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(device, &address, DispatchQueue.main, block)
+        }
+    }
+
     private func defaultOutputDevice() -> AudioObjectID? {
 
         var id = AudioObjectID(kAudioObjectUnknown)
@@ -43,6 +133,10 @@ final class SystemVolumeControl: ObservableObject {
     }
 
     func refresh() {
+
+        // Our own drag is the source of truth while it's moving; reading
+        // the device back mid-drag makes the slider jump.
+        guard Date().timeIntervalSince(Self.lastOwnChange) > 0.35 else { return }
 
         guard let device = defaultOutputDevice() else {
             isAvailable = false

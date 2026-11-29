@@ -24,6 +24,9 @@ extension Notification.Name {
     /// show a volume bar at the bottom, instead of a separate pill.
     static let islandVolumeOnActivity = Notification.Name("IslandVolumeOnActivity")
 
+    /// Opens the launcher on its Apple Music library page.
+    static let islandOpenLibrary = Notification.Name("IslandOpenLibrary")
+
     /// The launcher's panel changed height (page change, a clock started).
     static let islandLauncherLayoutChanged = Notification.Name("IslandLauncherLayoutChanged")
 

@@ -24,6 +24,17 @@ enum DesignTokens {
 
         nonisolated(unsafe) static var measured: CGSize?
 
+        /// Height of a status pill: the notch plus a point, so the notch
+        /// never sticks out below it (33 for a 32pt notch; taller on a
+        /// Mac whose notch is taller in points).
+        static var pillHeight: CGFloat {
+            max(33, (measured?.height ?? 32) + 1)
+        }
+
+        /// Room each side of the notch for what sits beside it on the
+        /// launcher's home page (volume on one side, rings on the other).
+        static let launcherFlank: CGFloat = 100 + 20
+
         @MainActor
         static func configure() {
 
@@ -157,7 +168,8 @@ enum DesignTokens {
         // symmetric flanks of 10 (edge padding) + 22 (icon) + 10 (gap to
         // notch) = 42 each. 42*2 + 179 = 263.
         static let compactWidth: CGFloat = DesignTokens.FileDropMetrics.notchWidth + 84
-        static let compactHeight: CGFloat = 29
+        /// The notch's own visible height — pills are never shorter than it.
+        static var compactHeight: CGFloat { DesignTokens.Shape.collapsedNotchHeight }
         static let compactContentCenterY: CGFloat = 20
 
         static let compactIconSize: CGFloat = 22
@@ -265,7 +277,7 @@ enum DesignTokens {
         // separate constants that merely happened to agree — is what
         // keeps that true by construction instead of by coincidence.
         static var compactWidth: CGFloat { DesignTokens.MusicMetrics.compactWidth }
-        static var compactHeight: CGFloat = 33
+        static var compactHeight: CGFloat { DesignTokens.NotchMetrics.pillHeight }
 
         /// Before anything's been dropped yet (drag is hovering, or
         /// nothing's happened at all) — no Shelf/AirDrop buttons at this
@@ -332,7 +344,9 @@ enum DesignTokens {
     /// a 46pt glyph and a 40pt status disc, centred in the room below
     /// the notch.
     enum DeviceCard {
-        static let width: CGFloat = 340
+        /// Wide enough that the glyph and the status disc clear the notch
+        /// (each side needs 82pt: 22 edge + 46 glyph + 14 air).
+        static var width: CGFloat { max(340, FileDropMetrics.notchWidth + 164) }
         /// Tall enough for the notch (wherever it ends) plus two lines of text.
         static var height: CGFloat { max(82, FileDropMetrics.notchKeepClearHeight + 3 + 36 + 12) }
         /// The notch only covers the middle of the top edge, so the content
@@ -350,8 +364,8 @@ enum DesignTokens {
         /// and 10pt in from the notch on the inner side — per direct
         /// measurement (10 + 20 + 10 = 40 per flank; 40 + notchWidth(179)
         /// + 40 = 259).
-        static let compactWidth: CGFloat = DesignTokens.FileDropMetrics.notchWidth + 80
-        static let compactHeight: CGFloat = 33
+        static var compactWidth: CGFloat { DesignTokens.FileDropMetrics.notchWidth + 88 }
+        static var compactHeight: CGFloat { DesignTokens.NotchMetrics.pillHeight }
         static let compactIconSize: CGFloat = 20
         static let compactEdgePadding: CGFloat = 10
         static var compactContentCenterY: CGFloat { compactHeight / 2 }
@@ -397,7 +411,7 @@ enum DesignTokens {
         static let compactEdgePadding: CGFloat = 10
         static let flankWidth: CGFloat = 88
         static let compactWidth: CGFloat = DesignTokens.FileDropMetrics.notchWidth + flankWidth * 2   // 179 + 176 = 355
-        static let compactHeight: CGFloat = 33
+        static var compactHeight: CGFloat { DesignTokens.NotchMetrics.pillHeight }
 
         // Typography — SF Pro (system), semibold, same family as every
         // other string in the island.
@@ -437,7 +451,7 @@ enum DesignTokens {
         static let compactEdgePadding: CGFloat = 10
         static let flankWidth: CGFloat = 116
         static let compactWidth: CGFloat = DesignTokens.FileDropMetrics.notchWidth + flankWidth * 2   // 179 + 232 = 411
-        static let compactHeight: CGFloat = 33
+        static var compactHeight: CGFloat { DesignTokens.NotchMetrics.pillHeight }
 
         static let percentFont = Font.system(size: 12, weight: .semibold)
         static let buttonFont = Font.system(size: 11, weight: .semibold)
@@ -497,7 +511,7 @@ enum DesignTokens {
         static let flankWidthHours: CGFloat = 66
         static let flankWidthDual: CGFloat = 70
         static let flankWidthDualHours: CGFloat = 88
-        static let compactHeight: CGFloat = 33
+        static var compactHeight: CGFloat { DesignTokens.NotchMetrics.pillHeight }
 
         /// Compact glyphs follow the other 33pt pills (AirDrop /
         /// Bluetooth): a 20pt slot with the symbol drawn at 14pt, so it
@@ -574,7 +588,7 @@ enum DesignTokens {
     enum StatusPillMetrics {
         static let flankWidth: CGFloat = 56
         static let compactWidth: CGFloat = DesignTokens.FileDropMetrics.notchWidth + flankWidth * 2
-        static let compactHeight: CGFloat = 33
+        static var compactHeight: CGFloat { DesignTokens.NotchMetrics.pillHeight }
         static let edgePadding: CGFloat = 10
         static let iconSlot: CGFloat = 20
         static let glyphSize: CGFloat = 14
@@ -626,7 +640,8 @@ enum DesignTokens {
         static let height: CGFloat = 220
 
         /// The home page carries five tiles, so it's a touch wider.
-        static let homeWidth: CGFloat = 420
+        /// Wide enough for the notch and the strip either side of it.
+        static var homeWidth: CGFloat { max(420, FileDropMetrics.notchWidth + 2 * DesignTokens.NotchMetrics.launcherFlank) }
         static let homeHeight: CGFloat = 228
 
         /// The clipboard is as tall as what's in it (up to `clipboardMaxRows`).
@@ -652,7 +667,7 @@ enum DesignTokens {
 
         /// The home page at its fullest: two running clocks and the battery
         /// rings (the canvas has to fit it, or its bottom would be cut).
-        static let homeMaxWidth: CGFloat = homeWidth
+        static var homeMaxWidth: CGFloat { homeWidth }
         static let homeMaxHeight: CGFloat = heightWithoutDevice
             + 2 * (timerRowHeight + sectionSpacing)
             + sectionSpacing + deviceCardHeight
@@ -668,6 +683,10 @@ enum DesignTokens {
         static let transportButtonSize: CGFloat = 40
 
         static let tileHeight: CGFloat = 54
+
+        /// The same breathing room inside every launcher box, so no label
+        /// ever touches an edge.
+        static let tilePadding: CGFloat = 8
 
         static let deviceCardHeight: CGFloat = 42
         static let timerRowHeight: CGFloat = 34

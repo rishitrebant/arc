@@ -24,6 +24,7 @@ final class LauncherActivity: ObservableObject {
         case camera
         case activity
         case teleprompter
+        case library
     }
 
     /// The two clocks, side by side on the Clock page (Pomodoro has its own).
@@ -253,6 +254,14 @@ final class LauncherActivity: ObservableObject {
 
         observers.append(Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(
+                named: .islandOpenLibrary
+            ) {
+                self?.showLibrary()
+            }
+        })
+
+        observers.append(Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(
                 named: .islandOpenNotes
             ) {
                 self?.showNotes()
@@ -327,6 +336,16 @@ final class LauncherActivity: ObservableObject {
         if !isActive { show() }
 
         page = .clipboard
+    }
+
+    /// Opens the launcher on the Apple Music library page.
+    private func showLibrary() {
+
+        guard AppSettings.launcherTrigger != .off else { return }
+
+        if !isActive { show() }
+
+        page = .library
     }
 
     /// Opens the launcher on the notes page.
@@ -618,6 +637,9 @@ final class LauncherActivity: ObservableObject {
 
         case .teleprompter:
             return CGSize(width: Metrics.cameraWidth, height: Metrics.cameraHeight)
+
+        case .library:
+            return CGSize(width: Metrics.notesWidth, height: Metrics.notesHeight)
 
         case .camera:
             return CGSize(width: Metrics.cameraWidth, height: Metrics.cameraHeight)

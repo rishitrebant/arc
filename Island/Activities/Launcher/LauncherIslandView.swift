@@ -18,6 +18,32 @@ struct LauncherIslandView: View {
     @State private var copiedID: UUID?
 
     @State private var clipboardQuery = ""
+    @StateObject private var library = MusicLibrary()
+    @State private var libraryTab: LibraryTab = .playlists
+    @State private var libraryDrill: LibCollection?
+    @State private var librarySearching = false
+    @State private var libraryQuery = ""
+    @Namespace private var librarySegmentSpace
+
+    private enum LibraryTab: String, CaseIterable, Identifiable {
+        case queue = "Up Next"
+        case playlists = "Playlists"
+        case artists = "Artists"
+        case recent = "Recent"
+        case albums = "Albums"
+
+        var id: String { rawValue }
+
+        var symbol: String {
+            switch self {
+            case .queue: return "list.bullet"
+            case .playlists: return "music.note.list"
+            case .artists: return "person"
+            case .recent: return "clock.arrow.circlepath"
+            case .albums: return "rectangle.stack"
+            }
+        }
+    }
     @State private var lastPanelSize: CGSize = .zero
 
     @AppStorage("teleprompterScript") private var teleScript = ""
@@ -95,6 +121,8 @@ struct LauncherIslandView: View {
                         activityPage
                     case .teleprompter:
                         teleprompterPage
+                    case .library:
+                        libraryPage
                     case .clipboard:
                         clipboardPage
                     case .notes:
@@ -396,6 +424,8 @@ struct LauncherIslandView: View {
                     buttonSize: Metrics.transportButtonSize
                 )
 
+                libraryButton
+
             } else {
 
                 RoundedRectangle(
@@ -423,6 +453,8 @@ struct LauncherIslandView: View {
                 }
 
                 Spacer(minLength: 0)
+
+                libraryButton
             }
         }
         .frame(height: Metrics.artSize)
@@ -447,8 +479,9 @@ struct LauncherIslandView: View {
                     .font(Metrics.tileFont)
                     .foregroundStyle(DesignTokens.Color.primaryText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.75)
             }
+            .padding(.horizontal, Metrics.tilePadding)
             .frame(maxWidth: .infinity)
             .frame(height: Metrics.tileHeight)
             .background(
@@ -632,6 +665,395 @@ struct LauncherIslandView: View {
         }
     }
 
+    // MARK: - Library
+
+    /// The Apple Music logo on the Now Playing row: opens your library.
+    private var libraryButton: some View {
+
+        Button {
+            activity.page = .library
+        } label: {
+            Group {
+                if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Music") {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Image(systemName: "music.note.list")
+                        .foregroundStyle(DesignTokens.Color.secondaryText)
+                }
+            }
+            .frame(width: 22, height: 22)
+        }
+        .buttonStyle(LauncherPressStyle())
+        .help("Your Apple Music library")
+        .accessibilityLabel("Apple Music library")
+    }
+
+    private var libraryPage: some View {
+
+        VStack(spacing: 6) {
+
+            libraryToolbar
+
+            Group {
+                if let drill = libraryDrill {
+                    libraryDetail(drill)
+                } else if librarySearching {
+                    librarySearchResults
+                } else {
+                    libraryTabContent
+                }
+            }
+            .frame(maxHeight: .infinity)
+            .transition(.opacity)
+        }
+        .animation(.smooth(duration: 0.25), value: libraryDrill)
+        .animation(.smooth(duration: 0.25), value: librarySearching)
+        .task { await library.load() }
+    }
+
+    /// Back, then one icon per section — the selected one opens into a
+    /// labelled pill — and search at the far end.
+    private var libraryToolbar: some View {
+
+        HStack(spacing: 4) {
+
+            backButton
+
+            ForEach(LibraryTab.allCases) { tab in
+
+                let selected = libraryTab == tab && !librarySearching && libraryDrill == nil
+
+                Button {
+                    withAnimation(.smooth(duration: 0.28)) {
+                        libraryTab = tab
+                        librarySearching = false
+                        libraryDrill = nil
+                    }
+                    if tab == .queue { Task { await library.loadUpNext() } }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 13, weight: .semibold))
+                        if selected {
+                            Text(tab.rawValue)
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                    .foregroundStyle(selected ? DesignTokens.Color.primaryText : DesignTokens.Color.secondaryText)
+                    .padding(.horizontal, selected ? 12 : 9)
+                    .frame(height: 32)
+                    .background {
+                        if selected {
+                            Capsule()
+                                .fill(Color.white.opacity(0.14))
+                                .matchedGeometryEffect(id: "libTab", in: librarySegmentSpace)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.rawValue)
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                withAnimation(.smooth(duration: 0.28)) {
+                    librarySearching.toggle()
+                    libraryDrill = nil
+                    if !librarySearching { libraryQuery = "" }
+                }
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(librarySearching ? DesignTokens.Color.primaryText : DesignTokens.Color.secondaryText)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(Color.white.opacity(librarySearching ? 0.14 : 0)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search")
+        }
+    }
+
+    @ViewBuilder
+    private var libraryTabContent: some View {
+
+        switch library.phase {
+
+        case .idle, .loading:
+            VStack { Spacer(); ProgressView().controlSize(.small); Spacer() }
+                .frame(maxWidth: .infinity)
+
+        case .failed:
+            libraryMessage(
+                symbol: "exclamationmark.triangle",
+                text: "Couldn't read your Music library",
+                button: "Try Again",
+                action: { Task { await library.load() } }
+            )
+
+        case .notAuthorized:
+            libraryMessage(
+                symbol: "lock",
+                text: "Allow ARC to control Music in System Settings → Privacy & Security → Automation",
+                button: "Open Settings",
+                action: {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            )
+
+        case .ready, .musicNotRunning:
+
+            switch libraryTab {
+
+            case .queue:
+                if library.upNext.isEmpty {
+                    libraryEmpty("Nothing playing next")
+                } else {
+                    VStack(spacing: 4) {
+
+                        if let from = library.playingFrom {
+                            Text("From \(from)")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(DesignTokens.Color.secondaryText)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 6)
+                        }
+
+                        libraryRows {
+                            ForEach(library.upNext) { track in
+                                LibraryRow(
+                                    library: library,
+                                    coverTrackID: track.id,
+                                    title: track.title,
+                                    subtitle: track.artist
+                                ) { library.play(track, in: nil) }
+                            }
+                        }
+                    }
+                }
+
+            case .playlists:
+                collectionList(library.playlists, empty: "No playlists")
+
+            case .artists:
+                collectionList(library.artists, empty: "No artists", round: true)
+
+            case .albums:
+                collectionList(library.albums, empty: "No albums")
+
+            case .recent:
+                if library.recent.isEmpty {
+                    libraryEmpty("Nothing played recently")
+                } else {
+                    libraryRows {
+                        ForEach(library.recent) { track in
+                            LibraryRow(
+                                library: library,
+                                coverTrackID: track.id,
+                                title: track.title,
+                                subtitle: track.artist
+                            ) { library.play(track, in: nil) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func collectionList(_ list: [LibCollection], empty: String, round: Bool = false) -> some View {
+
+        Group {
+            if list.isEmpty {
+                libraryEmpty(empty)
+            } else {
+                libraryRows {
+                    ForEach(list) { collection in
+                        LibraryRow(
+                            library: library,
+                            coverTrackID: collection.coverTrackID,
+                            title: collection.title,
+                            subtitle: collection.subtitle,
+                            symbol: collection.kind == .favourites ? "star.fill" : nil,
+                            round: round
+                        ) {
+                            withAnimation(.smooth(duration: 0.25)) { libraryDrill = collection }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func libraryDetail(_ collection: LibCollection) -> some View {
+
+        VStack(spacing: 8) {
+
+            HStack(spacing: 12) {
+
+                Button {
+                    withAnimation(.smooth(duration: 0.25)) { libraryDrill = nil }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(DesignTokens.Color.primaryText)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                }
+                .buttonStyle(LauncherPressStyle())
+                .accessibilityLabel("Back")
+
+                LibraryArtwork(
+                    library: library,
+                    trackID: collection.coverTrackID,
+                    size: 44,
+                    symbol: collection.kind == .favourites ? "star.fill" : nil,
+                    round: collection.kind == .artist
+                )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(collection.title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(DesignTokens.Color.primaryText)
+                        .lineLimit(1)
+                    Text(collection.subtitle)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(DesignTokens.Color.secondaryText)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                Button {
+                    library.play(collection)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "play.fill").font(.system(size: 10, weight: .bold))
+                        Text("Play").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.black)
+                    .padding(.horizontal, 14)
+                    .frame(height: 30)
+                    .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(LauncherPressStyle())
+            }
+
+            libraryRows {
+                ForEach(library.tracks(in: collection)) { track in
+                    LibraryRow(
+                        library: library,
+                        coverTrackID: track.id,
+                        title: track.title,
+                        subtitle: track.artist
+                    ) { library.play(track, in: collection) }
+                }
+            }
+        }
+    }
+
+    private var librarySearchResults: some View {
+
+        VStack(spacing: 6) {
+
+            HStack(spacing: 7) {
+
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DesignTokens.Color.secondaryText)
+
+                TextField("Songs, artists, albums", text: $libraryQuery)
+                    .textFieldStyle(.plain)
+                    .font(Metrics.subtitleFont)
+                    .foregroundStyle(DesignTokens.Color.primaryText)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Capsule().fill(DesignTokens.Color.deviceIconBackground))
+
+            let results = library.search(libraryQuery)
+
+            if libraryQuery.trimmingCharacters(in: .whitespaces).count < 2 {
+                libraryEmpty("Search your library")
+            } else if results.isEmpty {
+                libraryEmpty("No results")
+            } else {
+                libraryRows {
+                    ForEach(results) { track in
+                        LibraryRow(
+                            library: library,
+                            coverTrackID: track.id,
+                            title: track.title,
+                            subtitle: track.artist
+                        ) { library.play(track, in: nil) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func libraryRows<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+
+        ScrollView(.vertical, showsIndicators: false) {
+            LazyVStack(spacing: 2) { content() }
+        }
+    }
+
+    private func libraryEmpty(_ text: String) -> some View {
+
+        VStack {
+            Spacer()
+            Text(text)
+                .font(Metrics.subtitleFont)
+                .foregroundStyle(DesignTokens.Color.secondaryText)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func libraryMessage(
+        symbol: String,
+        text: String,
+        button: String,
+        action: @escaping () -> Void
+    ) -> some View {
+
+        VStack(spacing: 10) {
+
+            Spacer()
+
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .light))
+                .foregroundStyle(DesignTokens.Color.secondaryText)
+
+            Text(text)
+                .font(Metrics.subtitleFont)
+                .foregroundStyle(DesignTokens.Color.secondaryText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 280)
+
+            Button(action: action) {
+                Text(button)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.black)
+                    .padding(.horizontal, 18)
+                    .frame(height: 30)
+                    .background(Capsule().fill(Color.white))
+            }
+            .buttonStyle(LauncherPressStyle())
+
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     // MARK: - Tools
 
     private var toolsPage: some View {
@@ -732,7 +1154,7 @@ struct LauncherIslandView: View {
                         .minimumScaleFactor(0.8)
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, Metrics.tilePadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous)
@@ -1855,5 +2277,102 @@ private struct SoundToggle: View {
         .buttonStyle(.plain)
         .help(player.isAudible ? "Pause the focus sound" : "Play the focus sound")
         .accessibilityLabel(player.isAudible ? "Pause focus sound" : "Play focus sound")
+    }
+}
+
+
+// MARK: - Library pieces
+
+/// A song's or a collection's cover, loaded from the library as it
+/// scrolls into view.
+private struct LibraryArtwork: View {
+
+    let library: MusicLibrary
+    let trackID: String?
+    var size: CGFloat = 46
+    var symbol: String?
+    var round = false
+
+    @State private var image: NSImage?
+
+    var body: some View {
+
+        ZStack {
+
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Rectangle().fill(DesignTokens.Color.deviceIconBackground)
+                Image(systemName: symbol ?? (round ? "person.fill" : "music.note"))
+                    .font(.system(size: size * 0.38, weight: .medium))
+                    .foregroundStyle(DesignTokens.Color.secondaryText)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: round ? size / 2 : size * 0.18, style: .continuous))
+        // A heart / star tile has no cover to look for.
+        .task(id: trackID) {
+            guard symbol == nil else { return }
+            image = await library.thumbnail(forTrack: trackID)
+        }
+    }
+}
+
+/// One line of the library: cover, title, subtitle — plain, with a soft
+/// highlight under the cursor.
+private struct LibraryRow: View {
+
+    let library: MusicLibrary
+    let coverTrackID: String?
+    let title: String
+    let subtitle: String
+    var symbol: String?
+    var round = false
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+
+        Button(action: action) {
+
+            HStack(spacing: 12) {
+
+                LibraryArtwork(
+                    library: library,
+                    trackID: coverTrackID,
+                    size: 46,
+                    symbol: symbol,
+                    round: round
+                )
+
+                VStack(alignment: .leading, spacing: 1) {
+
+                    Text(title)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(DesignTokens.Color.primaryText)
+                        .lineLimit(1)
+
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(DesignTokens.Color.secondaryText)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(hovering ? 0.07 : 0))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }
