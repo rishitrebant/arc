@@ -246,6 +246,7 @@ final class TimerSlot: ObservableObject {
             Task { @MainActor in self?.tick() }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
     }

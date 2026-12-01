@@ -98,6 +98,7 @@ final class ClipboardHistory: ObservableObject {
             Task { @MainActor in self?.poll() }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }

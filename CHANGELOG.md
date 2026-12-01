@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.1
+
+### Fixed
+- **Permissions stick across updates.** Releases are now signed with one permanent identity (`./scripts/make-signing-identity.sh`, once) instead of a new ad-hoc one each time, so Accessibility doesn't have to be granted again after every update. The first update onto the signed build asks once more.
+- Volume sliders follow the keyboard volume keys.
+- Keyboard Cleaning: a 3-2-1 countdown before it locks, a tick when it finishes, and a card that clears the notch.
+
+### New
+- Shuffle on the Music card, a playlist button, and the Apple Music logo on the launcher's Now Playing row.
+- Device cards: a rotating device icon and a deeper top flare on expanded cards.
+- **ARC screen saver** (optional, off until enabled in Settings → Alerts): full-screen artwork with a Liquid Glass Now Playing card.
+
+### Under the hood
+- Background timers now let macOS coalesce their wake-ups, which trims idle CPU and battery use.
+
 ## 2.0.1
 
 ### Fixed

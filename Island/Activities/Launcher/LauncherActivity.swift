@@ -385,6 +385,7 @@ final class LauncherActivity: ObservableObject {
             Task { @MainActor in self?.checkHover() }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         hoverTimer = timer
     }

@@ -131,6 +131,7 @@ final class MediaRemoteYouTubeService {
             Task { @MainActor in self?.advanceProgress() }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         progressTimer = timer
     }

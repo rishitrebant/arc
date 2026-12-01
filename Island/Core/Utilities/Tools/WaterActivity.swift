@@ -58,6 +58,7 @@ final class WaterActivity: ObservableObject {
                 Task { @MainActor in self?.remind() }
             }
 
+            timer.tolerance = timer.timeInterval * 0.25
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
             nextReminder = Date().addingTimeInterval(Self.interval)

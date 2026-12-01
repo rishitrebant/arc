@@ -756,6 +756,9 @@ struct AlertsSettingsTab: View {
     private var waterReminder = AppSettings.Default.waterReminderEnabled
     @AppStorage(AppSettings.Key.volumeIndicatorEnabled)
     private var volumeIndicator = AppSettings.Default.volumeIndicatorEnabled
+    @State private var saverMessage = ""
+    @AppStorage(AppSettings.Key.screenSaverEnabled)
+    private var screenSaverEnabled = AppSettings.Default.screenSaverEnabled
 
     var body: some View {
         SettingsPage {
@@ -792,6 +795,28 @@ struct AlertsSettingsTab: View {
                     detail: "Safari, Chrome and Firefox downloads to your Downloads folder. ARC asks for Downloads folder access the first time.",
                     isOn: $showDownloads
                 )
+            }
+
+            Section("Screen saver") {
+
+                SettingToggle(
+                    title: "Share what's playing with the ARC screen saver",
+                    detail: "Off by default. Install the saver, choose ARC in System Settings → Screen Saver, and turn this on so it can show the song.",
+                    isOn: $screenSaverEnabled
+                )
+
+                HStack {
+
+                    Text(saverMessage.isEmpty ? "Copies the ARC screen saver to your Mac." : saverMessage)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    Button("Install screen saver") {
+                        saverMessage = ScreenSaverBridge.installSaver()
+                    }
+                }
             }
 
             Section("System") {

@@ -28,6 +28,7 @@ final class SystemStats: ObservableObject {
             Task { @MainActor in self?.sample() }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }

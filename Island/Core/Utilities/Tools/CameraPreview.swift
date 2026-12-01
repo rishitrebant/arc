@@ -55,6 +55,7 @@ final class CameraController: ObservableObject {
             Task { @MainActor in self?.refreshEffects() }
         }
 
+        poller.tolerance = poller.timeInterval * 0.25
         RunLoop.main.add(poller, forMode: .common)
         self.poller = poller
     }

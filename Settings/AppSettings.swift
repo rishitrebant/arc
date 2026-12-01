@@ -49,6 +49,7 @@ enum AppSettings {
         static let cornerRoundness = "cornerRoundness"
         static let bounceAmount = "bounceAmount"
         static let volumeIndicatorEnabled = "volumeIndicatorEnabled"
+        static let screenSaverEnabled = "screenSaverEnabled"
         static let nextUpEnabled = "nextUpEnabled"
         static let activityOwnsHover = "activityOwnsHover"
         static let focusSound = "focusSound"
@@ -93,6 +94,7 @@ enum AppSettings {
         static let cornerRoundness: Double = 1
         static let bounceAmount: Double = 0.3
         static let volumeIndicatorEnabled = true
+        static let screenSaverEnabled = false
         static let nextUpEnabled = true
         static let activityOwnsHover = true
         static let focusSound = FocusSound.off.rawValue
@@ -211,6 +213,11 @@ enum AppSettings {
         let stored = UserDefaults.standard.object(forKey: Key.bounceAmount) as? Double
             ?? Default.bounceAmount
         return min(max(stored, 0), 0.6)
+    }
+
+    static var screenSaverEnabled: Bool {
+        UserDefaults.standard.object(forKey: Key.screenSaverEnabled) as? Bool
+            ?? Default.screenSaverEnabled
     }
 
     static var volumeIndicatorEnabled: Bool {

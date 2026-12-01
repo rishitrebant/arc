@@ -40,6 +40,12 @@ APP="$BUILD_DIR/Build/Products/Release/ARC.app"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
 DMG="dist/ARC-$VERSION.dmg"
 
+# The screen saver travels inside the app (Settings → Screen saver →
+# Install copies it out).
+./scripts/build-saver.sh >/dev/null
+rm -rf "$APP/Contents/Resources/ARC.saver"
+cp -R dist/ARC.saver "$APP/Contents/Resources/ARC.saver"
+
 # Default to ARC's permanent identity (./scripts/make-signing-identity.sh).
 # Signing every release with the same identity is what keeps people's
 # Accessibility / Input Monitoring grants across updates; ad-hoc builds

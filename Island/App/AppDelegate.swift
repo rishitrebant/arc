@@ -71,6 +71,7 @@ final class AppDelegate:
 
     private var volumeActivity: VolumeActivity!
     private var cleaningActivity: CleaningActivity!
+    private var screenSaverBridge: ScreenSaverBridge?
     private var nextUpActivity: NextUpActivity!
 
     private var noteActivity:
@@ -140,6 +141,8 @@ final class AppDelegate:
         activityManager.register(
             musicActivity
         )
+
+        screenSaverBridge = ScreenSaverBridge(music: musicActivity)
 
         nextUpActivity =
             NextUpActivity(music: musicActivity)

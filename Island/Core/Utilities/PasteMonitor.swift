@@ -52,6 +52,7 @@ final class PasteMonitor {
                 Task { @MainActor in self?.sync() }
             }
 
+            timer.tolerance = timer.timeInterval * 0.25
             RunLoop.main.add(timer, forMode: .common)
             accessTimer = timer
         }

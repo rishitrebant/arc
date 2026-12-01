@@ -94,6 +94,7 @@ final class CleaningActivity: ObservableObject {
             }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
 
@@ -118,6 +119,7 @@ final class CleaningActivity: ObservableObject {
             Task { @MainActor in self?.tick() }
         }
 
+        timer.tolerance = timer.timeInterval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
