@@ -23,15 +23,29 @@ final class CleaningActivity: ObservableObject {
         isActiveSubject.eraseToAnyPublisher()
     }
 
+    /// Where Keyboard Cleaning Mode is: counting 3-2-1 before it locks,
+    /// locked, or just finished (a tick shows briefly).
+    enum Phase: Equatable {
+        case idle
+        case countdown(Int)
+        case locked
+        case done
+    }
+
+    @Published private(set) var phase: Phase = .idle
+
     private static let duration: TimeInterval = 90
+    private static let countdownFrom = 3
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var endDate: Date?
     private var timer: Timer?
+    private var doneWork: DispatchWorkItem?
 
-    /// Locks the keyboard. Returns false (after asking macOS for the
-    /// permission) when it isn't allowed to yet.
+    /// Starts Keyboard Cleaning Mode: a 3-2-1 first (time to take your
+    /// hands off), then the lock. Returns false (after asking macOS for
+    /// the permission) when it isn't allowed to yet.
     @discardableResult
     func start() -> Bool {
 
@@ -51,11 +65,54 @@ final class CleaningActivity: ObservableObject {
             return false
         }
 
+        doneWork?.cancel()
+
+        secondsLeft = Int(Self.duration)
+
+        withAnimation(.smooth(duration: 0.3)) {
+            phase = .countdown(Self.countdownFrom)
+        }
+
+        isActive = true
+        isActiveSubject.send(true)
+
+        var count = Self.countdownFrom
+
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] timer in
+            Task { @MainActor in
+
+                guard let self else { return }
+
+                count -= 1
+
+                if count > 0 {
+                    withAnimation(.smooth(duration: 0.3)) { self.phase = .countdown(count) }
+                } else {
+                    timer.invalidate()
+                    self.beginLock()
+                }
+            }
+        }
+
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+
+        return true
+    }
+
+    /// The countdown reached zero: lock the keys.
+    private func beginLock() {
+
         // Allowed, yet macOS refused the tap: don't pretend it's locked.
-        guard installTap() else { return false }
+        guard installTap() else {
+            finish(showTick: false)
+            return
+        }
 
         endDate = Date().addingTimeInterval(Self.duration)
         secondsLeft = Int(Self.duration)
+
+        withAnimation(.smooth(duration: 0.3)) { phase = .locked }
 
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -63,14 +120,14 @@ final class CleaningActivity: ObservableObject {
 
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-
-        isActive = true
-        isActiveSubject.send(true)
-
-        return true
     }
 
+    /// Unlock early (or cancel the countdown): no tick.
     func stop() {
+        finish(showTick: false)
+    }
+
+    private func finish(showTick: Bool) {
 
         timer?.invalidate()
         timer = nil
@@ -79,8 +136,25 @@ final class CleaningActivity: ObservableObject {
 
         guard isActive else { return }
 
-        isActive = false
-        isActiveSubject.send(false)
+        guard showTick else {
+            phase = .idle
+            isActive = false
+            isActiveSubject.send(false)
+            return
+        }
+
+        // Time's up: stay a moment longer with a tick.
+        withAnimation(.smooth(duration: 0.3)) { phase = .done }
+
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.phase = .idle
+            self.isActive = false
+            self.isActiveSubject.send(false)
+        }
+
+        doneWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: work)
     }
 
     private func tick() {
@@ -90,7 +164,7 @@ final class CleaningActivity: ObservableObject {
         let remaining = endDate.timeIntervalSinceNow
 
         if remaining <= 0 {
-            stop()
+            finish(showTick: true)
         } else {
             secondsLeft = Int(remaining.rounded(.up))
         }
@@ -166,7 +240,11 @@ final class CleaningActivity: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: DesignTokens.CalendarMetrics.expandedWidth, height: 92)
+        // The notch's own height, a little air, one 44pt row, then padding.
+        CGSize(
+            width: DesignTokens.DeviceCard.width,
+            height: DesignTokens.Shape.collapsedNotchHeight + 4 + 44 + 12
+        )
     }
 
     @ViewBuilder
@@ -183,6 +261,14 @@ private struct CleaningIslandView: View {
     let isExpanded: Bool
 
     private let tint = Color(red: 0.35, green: 0.78, blue: 0.98)
+    private let doneTint = Color(red: 0.30, green: 0.85, blue: 0.45)
+
+    private var isDone: Bool { activity.phase == .done }
+
+    private var countdown: Int? {
+        if case .countdown(let n) = activity.phase { return n }
+        return nil
+    }
 
     var body: some View {
 
@@ -193,62 +279,136 @@ private struct CleaningIslandView: View {
         ) {
             HStack(spacing: 0) {
 
-                Image(systemName: "sparkles")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 20)
+                if isDone {
+                    AnimatedTick(color: doneTint)
+                        .frame(width: 20, height: 20)
+                } else {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 20)
+                }
 
                 Spacer(minLength: 0)
 
-                Text(format(activity.secondsLeft))
+                Text(compactLabel)
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(tint)
+                    .foregroundStyle(isDone ? doneTint : tint)
                     .contentTransition(.numericText(countsDown: true))
             }
             .padding(.horizontal, 12)
         } expanded: {
             VStack(spacing: 0) {
 
-                Color.clear.frame(height: DesignTokens.DeviceCard.topInset)
+                // Just clear of the notch, whatever its size.
+                Color.clear.frame(height: DesignTokens.Shape.collapsedNotchHeight + 4)
 
                 HStack(spacing: 14) {
 
-                    Image(systemName: "keyboard")
-                        .font(.system(size: 26, weight: .regular))
-                        .foregroundStyle(tint)
-                        .frame(width: 46)
+                    ZStack {
+                        if isDone {
+                            AnimatedTick(color: doneTint)
+                        } else if let countdown {
+                            Text("\(countdown)")
+                                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                                .foregroundStyle(tint)
+                                .contentTransition(.numericText(countsDown: true))
+                        } else {
+                            Image(systemName: "keyboard")
+                                .font(.system(size: 26, weight: .regular))
+                                .foregroundStyle(tint)
+                        }
+                    }
+                    .frame(width: 40, height: 40)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Keyboard locked")
+                        Text(title)
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(DesignTokens.Color.primaryText)
-                        Text("Wipe it down — it unlocks in \(format(activity.secondsLeft))")
+                            .lineLimit(1)
+                        Text(subtitle)
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(DesignTokens.Color.secondaryText)
+                            .lineLimit(1)
                     }
 
                     Spacer(minLength: 0)
 
-                    Button {
-                        activity.stop()
-                    } label: {
-                        Text("Unlock")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.black)
-                            .padding(.horizontal, 16)
-                            .frame(height: 32)
-                            .background(Capsule().fill(tint))
+                    if !isDone {
+                        Button {
+                            activity.stop()
+                        } label: {
+                            Text(countdown == nil ? "Unlock" : "Cancel")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Color.black)
+                                .padding(.horizontal, 14)
+                                .frame(height: 30)
+                                .background(Capsule().fill(tint))
+                        }
+                        .buttonStyle(PressableButtonStyle())
                     }
-                    .buttonStyle(PressableButtonStyle())
                 }
                 .padding(.horizontal, 22)
-                .frame(maxHeight: .infinity)
+                .frame(height: 44)
+
+                Spacer(minLength: 0)
             }
         }
     }
 
+    private var title: String {
+        if isDone { return "Keyboard unlocked" }
+        if countdown != nil { return "Locking keyboard" }
+        return "Keyboard locked"
+    }
+
+    private var subtitle: String {
+        if isDone { return "All clean" }
+        if let countdown { return "Locks in \(countdown)…" }
+        return "Wipe it down — unlocks in \(format(activity.secondsLeft))"
+    }
+
+    private var compactLabel: String {
+        if isDone { return "Done" }
+        if let countdown { return "\(countdown)" }
+        return format(activity.secondsLeft)
+    }
+
     private func format(_ seconds: Int) -> String {
         String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+/// A checkmark that draws itself in.
+private struct AnimatedTick: View {
+
+    let color: Color
+
+    @State private var progress: CGFloat = 0
+
+    var body: some View {
+
+        TickShape()
+            .trim(from: 0, to: progress)
+            .stroke(color, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+            .padding(3)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.45)) { progress = 1 }
+            }
+    }
+}
+
+private struct TickShape: Shape {
+
+    func path(in rect: CGRect) -> Path {
+
+        var path = Path()
+
+        path.move(to: CGPoint(x: rect.minX + rect.width * 0.08, y: rect.midY + rect.height * 0.05))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.38, y: rect.maxY - rect.height * 0.12))
+        path.addLine(to: CGPoint(x: rect.maxX - rect.width * 0.06, y: rect.minY + rect.height * 0.14))
+
+        return path
     }
 }
