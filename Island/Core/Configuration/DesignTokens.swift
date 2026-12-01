@@ -148,6 +148,10 @@ enum DesignTokens {
         /// of the screen — the concave sweep the real notch has.
         static let notchFlare: CGFloat = 8
 
+        /// The larger flare an expanded card (a device connecting, say)
+        /// grows into; compact pills keep `notchFlare`.
+        static let cardFlare: CGFloat = 20
+
         /// Height the island collapses to when it leaves — the physical
         /// notch's own height. Width is `FileDropMetrics.notchWidth`.
         static var collapsedNotchHeight: CGFloat { (NotchMetrics.measured?.height ?? 32) - 3 }
@@ -158,7 +162,7 @@ enum DesignTokens {
         static var expandedTopRadius: CGFloat {
             AppSettings.expandedTopCorners == .blended ? 0 : 36 * CGFloat(AppSettings.cornerRoundness)
         }
-        static var expandedBottomRadius: CGFloat { 36 * CGFloat(AppSettings.cornerRoundness) }
+        static var expandedBottomRadius: CGFloat { 26 * CGFloat(AppSettings.cornerRoundness) }
     }
     // MARK: - Music metrics (measured, from "ongoing music.png" + "Music Expanded.png")
 

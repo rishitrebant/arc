@@ -37,12 +37,21 @@ final class CleaningActivity: ObservableObject {
 
         guard !isActive else { return true }
 
+        // Swallowing keys system-wide needs the Accessibility permission.
+        // Without it, ask — and take the person straight to the switch.
         guard AXIsProcessTrusted() else {
+
             let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
+
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                NSWorkspace.shared.open(url)
+            }
+
             return false
         }
 
+        // Allowed, yet macOS refused the tap: don't pretend it's locked.
         guard installTap() else { return false }
 
         endDate = Date().addingTimeInterval(Self.duration)

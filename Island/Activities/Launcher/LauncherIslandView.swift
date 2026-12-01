@@ -210,7 +210,7 @@ struct LauncherIslandView: View {
 
             HStack(spacing: 12) {
 
-                Device3DIcon(symbolName: device.symbolName, name: device.name, size: 30)
+                Device3DIcon(symbolName: device.symbolName, name: device.name, size: 30, rotates: false)
 
                 VStack(alignment: .leading, spacing: 1) {
 

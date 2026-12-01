@@ -211,7 +211,9 @@ final class YouTubeActivity: ObservableObject {
     var expandedSize: CGSize {
         CGSize(
             width: DesignTokens.MusicMetrics.expandedWidth,
-            height: DesignTokens.MusicMetrics.expandedHeight
+            // No volume row here, so the music card's extra 26pt is just
+            // empty space under the controls.
+            height: DesignTokens.MusicMetrics.expandedHeight - 26
         )
     }
 

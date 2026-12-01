@@ -45,9 +45,6 @@ enum DeviceArtwork {
     private static let bluetoothUI =
         "/System/Library/Frameworks/IOBluetoothUI.framework/Versions/A/Resources/"
 
-    private static let coreTypes =
-        "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/"
-
     private static var cache: [String: NSImage] = [:]
 
     static func image(name: String, symbolName: String) -> NSImage? {
@@ -66,8 +63,6 @@ enum DeviceArtwork {
             path = bluetoothUI + "BeatsSolo3.png"
         } else if lowered.contains("beatsx") || lowered.contains("beats x") {
             path = bluetoothUI + "BeatsX.png"
-        } else if symbolName == "hifispeaker.fill" || lowered.contains("speaker") {
-            path = coreTypes + "GenericSpeaker.icns"
         } else if lowered.contains("mouse") {
             path = bluetoothUI + "MightyMouse.icns"
         } else {
@@ -94,6 +89,12 @@ struct Device3DIcon: View {
     let symbolName: String
     let name: String
     let size: CGFloat
+
+    /// Turn it slowly about its vertical axis, like Apple's own connect
+    /// card. Off for tiny uses where motion would only distract.
+    var rotates: Bool = true
+
+    @State private var turn = false
 
     var body: some View {
 
@@ -126,5 +127,16 @@ struct Device3DIcon: View {
         }
         .shadow(color: Color.black.opacity(0.55), radius: size * 0.08, x: 0, y: size * 0.05)
         .frame(width: size, height: size)
+        .rotation3DEffect(
+            .degrees(rotates ? (turn ? 32 : -32) : 0),
+            axis: (x: 0, y: 1, z: 0),
+            perspective: 0.5
+        )
+        .onAppear {
+            guard rotates else { return }
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
+                turn = true
+            }
+        }
     }
 }

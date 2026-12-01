@@ -213,9 +213,12 @@ struct IslandRootView: View {
     }
 
     private var surfaceBottomRadius: CGFloat {
-        DesignTokens.Shape.compactBottomRadius
+        let radius = DesignTokens.Shape.compactBottomRadius
             + (DesignTokens.Shape.expandedBottomRadius - DesignTokens.Shape.compactBottomRadius)
             * surfaceRoundness
+        // A short card (a device connecting…) keeps a smaller corner, in
+        // proportion to its height; tall cards are unchanged.
+        return min(radius, max(DesignTokens.Shape.compactBottomRadius, handoverBackdropSize.height * 0.28))
     }
 
     /// The size of the pill actually on screen right now.
@@ -437,8 +440,11 @@ struct IslandRootView: View {
         let top = DesignTokens.Shape.compactTopRadius
             + (DesignTokens.Shape.expandedTopRadius - DesignTokens.Shape.compactTopRadius) * t
 
-        let bottom = DesignTokens.Shape.compactBottomRadius
-            + (DesignTokens.Shape.expandedBottomRadius - DesignTokens.Shape.compactBottomRadius) * t
+        let bottom = min(
+            DesignTokens.Shape.compactBottomRadius
+                + (DesignTokens.Shape.expandedBottomRadius - DesignTokens.Shape.compactBottomRadius) * t,
+            max(DesignTokens.Shape.compactBottomRadius, height * 0.28)
+        )
 
         return (top, bottom)
     }

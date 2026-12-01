@@ -36,13 +36,20 @@ struct IslandShape: Shape {
     /// Only flat-topped shapes get it (`topRadius` near 0). As the top
     /// radius grows toward a fully rounded card the flare fades out, so
     /// the two states morph into each other continuously.
-    private var flare: CGFloat {
-        DesignTokens.Shape.notchFlare * max(0, 1 - topRadius / 12)
+    private func flare(forHeight height: CGFloat) -> CGFloat {
+
+        // Compact pills keep the small flare; a taller card eases into the
+        // larger one as it grows (33pt pill … 74pt card).
+        let t = min(1, max(0, (height - 40) / (74 - 40)))
+        let base = DesignTokens.Shape.notchFlare
+            + (DesignTokens.Shape.cardFlare - DesignTokens.Shape.notchFlare) * t
+
+        return base * max(0, 1 - topRadius / 12)
     }
 
     func path(in rect: CGRect) -> Path {
 
-        let f = flare
+        let f = flare(forHeight: rect.height)
 
         guard f > 0.5 else {
             return UnevenRoundedRectangle(

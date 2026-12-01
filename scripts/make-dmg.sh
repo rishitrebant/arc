@@ -40,9 +40,32 @@ APP="$BUILD_DIR/Build/Products/Release/ARC.app"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
 DMG="dist/ARC-$VERSION.dmg"
 
+# Default to ARC's permanent identity (./scripts/make-signing-identity.sh).
+# Signing every release with the same identity is what keeps people's
+# Accessibility / Input Monitoring grants across updates; ad-hoc builds
+# get a new identity each time and macOS re-prompts after every update.
+if [ -z "${SIGN_IDENTITY:-}" ] && security find-identity -p codesigning | grep -q '"ARC Signing"'; then
+    SIGN_IDENTITY="ARC Signing"
+fi
+
+if [ -z "${SIGN_IDENTITY:-}" ]; then
+    echo "⚠ No signing identity: this build is ad-hoc signed, so macOS will"
+    echo "  make people re-grant permissions after updating. Run"
+    echo "  ./scripts/make-signing-identity.sh once, then build again."
+fi
+
 if [ -n "${SIGN_IDENTITY:-}" ]; then
     echo "▸ Signing with: $SIGN_IDENTITY"
-    codesign --force --deep --options runtime --timestamp \
+    # Secure timestamps need a real Developer ID; skip them otherwise.
+    # The hardened runtime is for notarization (Developer ID only); with a
+    # self-signed identity it makes macOS refuse to load Sparkle.
+    TIMESTAMP="--timestamp=none"
+    RUNTIME=""
+    if [[ "$SIGN_IDENTITY" == Developer\ ID* ]]; then
+        TIMESTAMP="--timestamp"
+        RUNTIME="--options runtime"
+    fi
+    codesign --force --deep $RUNTIME $TIMESTAMP \
         --entitlements scripts/ARC.entitlements \
         --sign "$SIGN_IDENTITY" "$APP"
     codesign --verify --deep --strict "$APP"

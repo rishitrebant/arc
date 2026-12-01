@@ -2924,13 +2924,13 @@ struct MusicIslandView: View {
     private var libraryJumpButton: some View {
 
         Image(systemName: "music.note.list")
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(DesignTokens.Color.primaryText)
-            .frame(width: 30, height: 30)
+            .frame(width: 26, height: 26)
             .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
             .contentShape(Circle())
             .position(
-                x: DesignTokens.MusicMetrics.expandedWidth - 36,
+                x: DesignTokens.MusicMetrics.expandedWidth - airplayCenter.x,   // under shuffle
                 y: 204
             )
             .fadeOnly(
