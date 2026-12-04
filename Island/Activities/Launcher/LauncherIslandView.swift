@@ -575,27 +575,8 @@ struct LauncherIslandView: View {
                 switch activity.clockMode {
 
                 case .timer:
-                    VStack(spacing: Metrics.sectionSpacing) {
-
-                        HStack(spacing: 8) {
-                            ForEach(timerPresets, id: \.self) { minutes in
-                                chip(
-                                    minutes: minutes,
-                                    isSelected: activity.timerMinutes == minutes,
-                                    tint: DesignTokens.Color.timerAccent
-                                ) {
-                                    activity.timerMinutes = minutes
-                                }
-                            }
-                        }
-
-                        stepperRow(
-                            title: "Custom",
-                            value: $activity.timerMinutes,
-                            range: 1...999,
-                            onSubmit: { activity.startTimer() }
-                        )
-                    }
+                    TimerWheelPicker(seconds: $activity.timerSeconds)
+                        .frame(maxHeight: .infinity)
 
                 case .stopwatch:
                     VStack(spacing: 8) {

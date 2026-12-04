@@ -48,54 +48,219 @@ final class SettingsWindowController {
 
     private func makeWindow() -> NSWindow {
 
-        let tabs = NSTabViewController()
-        tabs.tabStyle = .toolbar
-        tabs.transitionOptions = []
+        let host = NSHostingController(rootView: SettingsRoot())
+        host.sizingOptions = []
 
-        add(to: tabs, title: "General", symbol: "gearshape", view: GeneralSettingsTab())
-        add(to: tabs, title: "Launcher", symbol: "square.grid.2x2", view: LauncherSettingsTab())
-        add(to: tabs, title: "Display", symbol: "display", view: DisplaySettingsTab())
-        add(to: tabs, title: "Media", symbol: "play.circle", view: MediaSettingsTab())
-        add(to: tabs, title: "Timers", symbol: "timer", view: TimerSettingsTab())
-        add(to: tabs, title: "Devices", symbol: "headphones", view: DevicesSettingsTab())
-        add(to: tabs, title: "Alerts", symbol: "bell.badge", view: AlertsSettingsTab())
-        add(to: tabs, title: "Shelf", symbol: "tray.full", view: ShelfSettingsTab())
-        add(to: tabs, title: "About", symbol: "info.circle", view: AboutSettingsTab())
+        let window = NSWindow(contentViewController: host)
 
-        let window = NSWindow(contentViewController: tabs)
-
-        // Minimise added; still not resizable — the size is fixed.
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        // A sidebar window: the title bar melts into the content and the
+        // traffic lights sit over the sidebar.
+        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.title = "Settings"
         window.isReleasedWhenClosed = false
         window.setContentSize(
-            NSSize(width: Self.contentWidth, height: Self.contentHeight)
+            NSSize(width: Self.windowWidth, height: Self.windowHeight)
         )
         window.center()
 
         return window
     }
 
-    private func add<V: View>(
-        to tabs: NSTabViewController,
-        title: String,
-        symbol: String,
-        view: V
-    ) {
-        // Every tab is exactly the window's content size; a long one
-        // scrolls inside it instead of growing the window.
-        let host = NSHostingController(
-            rootView: view.frame(
-                width: Self.contentWidth,
-                height: Self.contentHeight
-            )
-        )
-        host.sizingOptions = []
-        host.title = title
+    private static let windowWidth: CGFloat = 780
 
-        let item = NSTabViewItem(viewController: host)
-        item.label = title
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-        tabs.addTabViewItem(item)
+    private static var windowHeight: CGFloat {
+
+        let available = (NSScreen.main ?? NSScreen.screens.first)?
+            .visibleFrame.height ?? preferredContentHeight
+
+        return min(580, max(380, available - 120))
+    }
+}
+
+// MARK: - Sidebar layout
+
+private enum SettingsSection: String, CaseIterable, Identifiable {
+
+    case launcher, display, media, timers, devices, alerts, shelf, general, about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .launcher: return "Launcher"
+        case .display: return "Display"
+        case .media: return "Media"
+        case .timers: return "Timers"
+        case .devices: return "Devices"
+        case .alerts: return "Alerts"
+        case .shelf: return "Shelf"
+        case .general: return "General"
+        case .about: return "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .launcher: return "square.grid.2x2.fill"
+        case .display: return "display"
+        case .media: return "play.circle.fill"
+        case .timers: return "timer"
+        case .devices: return "headphones"
+        case .alerts: return "bell.badge.fill"
+        case .shelf: return "tray.full.fill"
+        case .general: return "gearshape.fill"
+        case .about: return "info.circle.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .launcher: return Color(red: 0.35, green: 0.50, blue: 0.95)
+        case .display: return Color(red: 0.20, green: 0.65, blue: 0.95)
+        case .media: return Color(red: 0.95, green: 0.30, blue: 0.40)
+        case .timers: return Color(red: 1.0, green: 0.62, blue: 0.04)
+        case .devices: return Color(red: 0.30, green: 0.78, blue: 0.45)
+        case .alerts: return Color(red: 0.95, green: 0.40, blue: 0.35)
+        case .shelf: return Color(red: 0.55, green: 0.40, blue: 0.90)
+        case .general: return Color(white: 0.55)
+        case .about: return Color(white: 0.45)
+        }
+    }
+
+    /// The features group; General and About are pinned at the bottom.
+    var isFeature: Bool { self != .general && self != .about }
+}
+
+private struct SettingsRoot: View {
+
+    @State private var selection: SettingsSection = .launcher
+    @State private var query = ""
+
+    private var features: [SettingsSection] {
+        SettingsSection.allCases.filter {
+            $0.isFeature && (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    var body: some View {
+
+        HStack(spacing: 0) {
+
+            sidebar
+                .frame(width: 210)
+                .background(.regularMaterial)
+
+            Divider()
+
+            VStack(spacing: 0) {
+
+                HStack(spacing: 10) {
+                    Image(systemName: selection.symbol)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(selection.tint)
+                    Text(selection.title)
+                        .font(.system(size: 20, weight: .bold))
+                    Spacer()
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 22)
+                .padding(.bottom, 4)
+
+                page
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var sidebar: some View {
+
+        VStack(alignment: .leading, spacing: 0) {
+
+            // Room for the traffic lights.
+            Color.clear.frame(height: 36)
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search", text: $query)
+                    .textFieldStyle(.plain)
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
+
+            ScrollView {
+
+                VStack(alignment: .leading, spacing: 2) {
+
+                    Text("Features")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 4)
+
+                    ForEach(features) { row($0) }
+                }
+                .padding(.horizontal, 8)
+            }
+
+            Spacer(minLength: 0)
+
+            VStack(alignment: .leading, spacing: 2) {
+                row(.general)
+                row(.about)
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 12)
+        }
+    }
+
+    private func row(_ section: SettingsSection) -> some View {
+
+        Button {
+            selection = section
+        } label: {
+            HStack(spacing: 10) {
+
+                Image(systemName: section.symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(section.tint))
+
+                Text(section.title)
+                    .font(.system(size: 13.5, weight: .medium))
+
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 36)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(selection == section ? Color.primary.opacity(0.12) : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+
+        switch selection {
+        case .launcher: LauncherSettingsTab()
+        case .display: DisplaySettingsTab()
+        case .media: MediaSettingsTab()
+        case .timers: TimerSettingsTab()
+        case .devices: DevicesSettingsTab()
+        case .alerts: AlertsSettingsTab()
+        case .shelf: ShelfSettingsTab()
+        case .general: GeneralSettingsTab()
+        case .about: AboutSettingsTab()
+        }
     }
 }

@@ -45,6 +45,9 @@ enum AppSettings {
         static let globalShortcutsEnabled = "globalShortcutsEnabled"
         static let keepClipboardHistory = "keepClipboardHistory"
         static let colorPickerEnabled = "colorPickerEnabled"
+        static let hoverOpenDelay = "hoverOpenDelay"
+        static let hoverCloseDelay = "hoverCloseDelay"
+        static let lastTimerSeconds = "lastTimerSeconds"
         static let calendarDefaultView = "calendarDefaultView"
         static let lastTimerMinutes = "lastTimerMinutes"
         static let waterReminderEnabled = "waterReminderEnabled"
@@ -92,6 +95,8 @@ enum AppSettings {
         static let globalShortcutsEnabled = true
         static let keepClipboardHistory = true
         static let colorPickerEnabled = false
+        static let hoverOpenDelay = 0.35
+        static let hoverCloseDelay = 0.1
         static let calendarDefaultView = "month"
         static let lastTimerMinutes = 10
         static let waterReminderEnabled = false
@@ -284,6 +289,24 @@ enum AppSettings {
     /// "day", "week" or "month": what the launcher's Calendar opens on.
     static var calendarDefaultView: String {
         UserDefaults.standard.string(forKey: Key.calendarDefaultView) ?? Default.calendarDefaultView
+    }
+
+    /// Seconds the cursor rests on the island before it opens.
+    static var hoverOpenDelay: Double {
+        let stored = UserDefaults.standard.object(forKey: Key.hoverOpenDelay) as? Double
+        return min(max(stored ?? Default.hoverOpenDelay, 0), 2)
+    }
+
+    /// Seconds after the cursor leaves before the island closes.
+    static var hoverCloseDelay: Double {
+        let stored = UserDefaults.standard.object(forKey: Key.hoverCloseDelay) as? Double
+        return min(max(stored ?? Default.hoverCloseDelay, 0), 3)
+    }
+
+    /// The Timer's last length, in seconds (it used to be whole minutes).
+    static var lastTimerSeconds: Int {
+        let stored = UserDefaults.standard.integer(forKey: Key.lastTimerSeconds)
+        return stored > 0 ? stored : lastTimerMinutes * 60
     }
 
     static var colorPickerEnabled: Bool {

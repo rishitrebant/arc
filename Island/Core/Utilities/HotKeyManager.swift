@@ -65,7 +65,7 @@ final class HotKeyManager {
             NotificationCenter.default.post(name: .islandToggleLauncher, object: nil)
         },
         2: Binding(keyCode: kVK_ANSI_T) {
-            TimerPreset.start(TimeInterval(AppSettings.lastTimerMinutes * 60))
+            TimerPreset.start(TimeInterval(AppSettings.lastTimerSeconds))
         },
         3: Binding(keyCode: kVK_ANSI_S) {
             NotificationCenter.default.post(name: .islandToggleStopwatch, object: nil)

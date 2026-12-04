@@ -156,8 +156,9 @@ final class WindowManager {
     /// the pill toward the panel doesn't cancel the expand.
     private var hoverGraceDeadline: [ObjectIdentifier: Date] = [:]
 
-    private static let hoverGraceDuration: TimeInterval =
+    private static var hoverGraceDuration: TimeInterval {
         AnimationTokens.hoverActivationDelay + 0.2
+    }
 
     /// One recompute when the grace ends — the update is otherwise
     /// driven only by mouse events, so a cursor that stops moving would

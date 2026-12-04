@@ -96,11 +96,11 @@ enum AnimationTokens {
     /// Per "Hover Philosophy": expansion must feel earned, never accidental —
     /// but Apple's own hover-intent windows are short. 0.35s read as
     /// sluggish; this is a deliberate but brief pause, not a lag.
-    static let hoverActivationDelay: TimeInterval = 0.35
+    static var hoverActivationDelay: TimeInterval { AppSettings.hoverOpenDelay }
 
     /// Collapse should feel calm without dragging — shorter than before,
     /// still a touch slower than activation so it doesn't feel like a flinch.
-    static let hoverDeactivationDelay: TimeInterval = 0.1
+    static var hoverDeactivationDelay: TimeInterval { AppSettings.hoverCloseDelay }
 
     /// Drives the hover "prime" shadow — the instant, no-delay affordance
     /// that appears the moment a hover starts (and disappears the moment

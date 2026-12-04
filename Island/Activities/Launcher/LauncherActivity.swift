@@ -64,6 +64,8 @@ final class LauncherActivity: ObservableObject {
 
     // Remembered between openings, like the Clock app's last-used values.
     @Published var timerMinutes: Int = 10
+    /// The Timer's length, set on the h : m : s wheels.
+    @Published var timerSeconds: Int = 600
     @Published var focusMinutes: Int = 25
     @Published var breakMinutes: Int = 5
 
@@ -309,6 +311,7 @@ final class LauncherActivity: ObservableObject {
 
         page = .home
         timerMinutes = AppSettings.lastTimerMinutes
+        timerSeconds = AppSettings.lastTimerSeconds
 
         bluetooth.refreshBatteries()
 
@@ -436,8 +439,11 @@ final class LauncherActivity: ObservableObject {
     // MARK: - Actions
 
     func startTimer() {
-        UserDefaults.standard.set(timerMinutes, forKey: AppSettings.Key.lastTimerMinutes)
-        TimerPreset.start(TimeInterval(timerMinutes * 60))
+        // Nothing to count down from: ignore a 00:00:00 start.
+        guard timerSeconds > 0 else { return }
+
+        UserDefaults.standard.set(timerSeconds, forKey: AppSettings.Key.lastTimerSeconds)
+        TimerPreset.start(TimeInterval(timerSeconds))
         hide()
     }
 

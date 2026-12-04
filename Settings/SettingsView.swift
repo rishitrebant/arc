@@ -344,9 +344,60 @@ struct DisplaySettingsTab: View {
     private var glowIntensity = AppSettings.Default.notchGlowIntensity
     @AppStorage(AppSettings.Key.notchGlowOnHover)
     private var glowOnHover = AppSettings.Default.notchGlowOnHover
+    @AppStorage(AppSettings.Key.hoverOpenDelay)
+    private var openDelay = AppSettings.Default.hoverOpenDelay
+    @AppStorage(AppSettings.Key.hoverCloseDelay)
+    private var closeDelay = AppSettings.Default.hoverCloseDelay
 
     var body: some View {
         SettingsPage {
+
+            Section("Hover timing") {
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        SettingLabel(
+                            title: "Open delay",
+                            detail: "How long the cursor rests on the island before it opens. Zero opens it at once."
+                        )
+                        Spacer()
+                        Text(String(format: "%.2f s", openDelay))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Instant").font(.caption).foregroundStyle(.secondary)
+                        CenteredSlider(value: $openDelay, range: 0...1.5, center: AppSettings.Default.hoverOpenDelay)
+                        Text("Slow").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        SettingLabel(
+                            title: "Close delay",
+                            detail: "How long the island stays open after the cursor leaves."
+                        )
+                        Spacer()
+                        Text(String(format: "%.2f s", closeDelay))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Instant").font(.caption).foregroundStyle(.secondary)
+                        CenteredSlider(value: $closeDelay, range: 0...2, center: AppSettings.Default.hoverCloseDelay)
+                        Text("Slow").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+
+                HStack {
+                    Spacer()
+                    Button("Reset") {
+                        openDelay = AppSettings.Default.hoverOpenDelay
+                        closeDelay = AppSettings.Default.hoverCloseDelay
+                    }
+                }
+            }
 
             Section("Screens") {
 
