@@ -78,7 +78,6 @@ struct CalendarIslandView: View {
                 .font(.system(size: Compact.glyphSize, weight: .semibold))
                 .foregroundStyle(DesignTokens.Color.calendarAccent)
                 .frame(width: Compact.iconSlot, height: Compact.iconSlot)
-                .padding(.leading, -3)
 
             Spacer(minLength: 0)
 
@@ -91,7 +90,8 @@ struct CalendarIslandView: View {
                     .fixedSize()
             }
         }
-        .padding(.horizontal, Compact.edgePadding)
+        // A little further in from the edges, toward the notch.
+        .padding(.horizontal, Compact.edgePadding + 6)
     }
 
     // MARK: - Expanded

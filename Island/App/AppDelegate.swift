@@ -486,6 +486,43 @@ final class AppDelegate:
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    /// The Dock icon's right-click menu: always has Settings and Quit, even
+    /// if macOS leaves its own Quit out (it does while an app looks busy).
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+
+        let menu = NSMenu()
+
+        let settings = NSMenuItem(
+            title: "Settings…",
+            action: #selector(openSettingsFromDock),
+            keyEquivalent: ""
+        )
+        settings.target = self
+        menu.addItem(settings)
+
+        let quit = NSMenuItem(
+            title: "Quit ARC",
+            action: #selector(quitFromDock),
+            keyEquivalent: ""
+        )
+        quit.target = self
+        menu.addItem(quit)
+
+        return menu
+    }
+
+    @objc private func openSettingsFromDock() {
+        SettingsWindowController.shared.show()
+    }
+
+    @objc private func quitFromDock() {
+
+        NSApp.terminate(nil)
+
+        // Something held the quit up: don't leave ARC stuck running.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(0) }
+    }
+
     /// Clicking the Dock icon (or relaunching from Finder/Spotlight)
     /// opens Settings.
     func applicationShouldHandleReopen(

@@ -44,6 +44,8 @@ enum AppSettings {
         static let showAudioOutputChanges = "showAudioOutputChanges"
         static let globalShortcutsEnabled = "globalShortcutsEnabled"
         static let keepClipboardHistory = "keepClipboardHistory"
+        static let colorPickerEnabled = "colorPickerEnabled"
+        static let calendarDefaultView = "calendarDefaultView"
         static let lastTimerMinutes = "lastTimerMinutes"
         static let waterReminderEnabled = "waterReminderEnabled"
         static let cornerRoundness = "cornerRoundness"
@@ -89,6 +91,8 @@ enum AppSettings {
         static let showAudioOutputChanges = true
         static let globalShortcutsEnabled = true
         static let keepClipboardHistory = true
+        static let colorPickerEnabled = false
+        static let calendarDefaultView = "month"
         static let lastTimerMinutes = 10
         static let waterReminderEnabled = false
         static let cornerRoundness: Double = 1
@@ -275,6 +279,16 @@ enum AppSettings {
     static var globalShortcutsEnabled: Bool {
         UserDefaults.standard.object(forKey: Key.globalShortcutsEnabled) as? Bool
             ?? Default.globalShortcutsEnabled
+    }
+
+    /// "day", "week" or "month": what the launcher's Calendar opens on.
+    static var calendarDefaultView: String {
+        UserDefaults.standard.string(forKey: Key.calendarDefaultView) ?? Default.calendarDefaultView
+    }
+
+    static var colorPickerEnabled: Bool {
+        UserDefaults.standard.object(forKey: Key.colorPickerEnabled) as? Bool
+            ?? Default.colorPickerEnabled
     }
 
     static var keepClipboardHistory: Bool {

@@ -123,6 +123,8 @@ struct LauncherIslandView: View {
                         teleprompterPage
                     case .library:
                         libraryPage
+                    case .calendar:
+                        LauncherCalendarPage { activity.page = .tools }
                     case .clipboard:
                         clipboardPage
                     case .notes:
@@ -1072,52 +1074,76 @@ struct LauncherIslandView: View {
 
             Grid(horizontalSpacing: Metrics.tileSpacing, verticalSpacing: Metrics.tileSpacing) {
 
-                GridRow {
-
-                    toolTile(symbol: "camera.fill", title: "Camera", subtitle: "Mirror", tint: Color(red: 0.35, green: 0.78, blue: 0.98)) {
-                        activity.page = .camera
-                    }
-
-                    toolTile(symbol: "text.viewfinder", title: "Copy Text", subtitle: activity.captureNote ?? "From the screen", tint: Color(red: 0.04, green: 0.52, blue: 1)) {
-                        activity.copyTextFromScreen()
-                    }
-
-                    toolTile(symbol: "eyedropper", title: "Color Picker", subtitle: activity.pickedColorHex.map { "Copied \($0)" } ?? "From the screen", tint: Color(red: 1, green: 0.27, blue: 0.4)) {
-                        activity.pickColor()
-                    }
-
-                    toolTile(symbol: "camera.viewfinder", title: "Screenshot", subtitle: "To clipboard", tint: Color(red: 0.19, green: 0.82, blue: 0.35)) {
-                        activity.copyScreenshot()
-                    }
-                }
-
-                GridRow {
-
-                    toolTile(symbol: "waveform.path.ecg", title: "Activity", subtitle: "System", tint: DesignTokens.Color.chargingAccent) {
-                        activity.page = .activity
-                    }
-
-                    toolTile(symbol: "text.alignleft", title: "Teleprompter", subtitle: "Scrolling script", tint: Color(red: 1, green: 0.62, blue: 0.04)) {
-                        activity.page = .teleprompter
-                    }
-
-                    toolTile(symbol: "keyboard", title: "Clean Keys", subtitle: "Locks 90 s", tint: Color(red: 0.69, green: 0.32, blue: 0.87)) {
-                        activity.cleanKeyboard()
-                    }
-
-                    toolTile(
-                        symbol: "cup.and.saucer.fill",
-                        title: "Keep Awake",
-                        subtitle: keepAwake.isOn ? "On" : "Off",
-                        tint: Color(red: 1, green: 0.62, blue: 0.04),
-                        isOn: keepAwake.isOn
-                    ) {
-                        withAnimation(.smooth(duration: 0.25)) { keepAwake.toggle() }
+                ForEach(Array(toolTiles.enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, tile in
+                            tile
+                        }
                     }
                 }
             }
             .frame(maxHeight: .infinity)
         }
+    }
+
+    /// The tool tiles in two rows. Color Picker is optional (Settings →
+    /// Launcher); the grid stays even either way.
+    private var toolTiles: [[AnyView]] {
+
+        var tiles: [AnyView] = [
+
+            AnyView(toolTile(symbol: "camera.fill", title: "Camera", subtitle: "Mirror", tint: Color(red: 0.35, green: 0.78, blue: 0.98)) {
+                activity.page = .camera
+            }),
+
+            AnyView(toolTile(symbol: "text.viewfinder", title: "Copy Text", subtitle: activity.captureNote ?? "From the screen", tint: Color(red: 0.04, green: 0.52, blue: 1)) {
+                activity.copyTextFromScreen()
+            }),
+
+            AnyView(toolTile(symbol: "calendar", title: "Calendar", subtitle: "Week & month", tint: DesignTokens.Color.calendarAccent) {
+                activity.page = .calendar
+            }),
+
+            AnyView(toolTile(symbol: "camera.viewfinder", title: "Screenshot", subtitle: "To clipboard", tint: Color(red: 0.19, green: 0.82, blue: 0.35)) {
+                activity.copyScreenshot()
+            }),
+
+            AnyView(toolTile(symbol: "waveform.path.ecg", title: "Activity", subtitle: "System", tint: DesignTokens.Color.chargingAccent) {
+                activity.page = .activity
+            }),
+
+            AnyView(toolTile(symbol: "text.alignleft", title: "Teleprompter", subtitle: "Scrolling script", tint: Color(red: 1, green: 0.62, blue: 0.04)) {
+                activity.page = .teleprompter
+            }),
+
+            AnyView(toolTile(symbol: "keyboard", title: "Clean Keys", subtitle: "Locks 90 s", tint: Color(red: 0.69, green: 0.32, blue: 0.87)) {
+                activity.cleanKeyboard()
+            }),
+
+            AnyView(toolTile(
+                symbol: "cup.and.saucer.fill",
+                title: "Keep Awake",
+                subtitle: keepAwake.isOn ? "On" : "Off",
+                tint: Color(red: 1, green: 0.62, blue: 0.04),
+                isOn: keepAwake.isOn
+            ) {
+                withAnimation(.smooth(duration: 0.25)) { keepAwake.toggle() }
+            })
+        ]
+
+        if AppSettings.colorPickerEnabled {
+            tiles.insert(
+                AnyView(toolTile(symbol: "eyedropper", title: "Color Picker", subtitle: activity.pickedColorHex.map { "Copied \($0)" } ?? "From the screen", tint: Color(red: 1, green: 0.27, blue: 0.4)) {
+                    activity.pickColor()
+                }),
+                at: 3
+            )
+        }
+
+        // Two rows; a ninth tile makes them 5 wide.
+        let columns = (tiles.count + 1) / 2
+
+        return [Array(tiles.prefix(columns)), Array(tiles.dropFirst(columns))]
     }
 
     private func toolTile(

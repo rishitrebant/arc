@@ -208,11 +208,35 @@ struct LauncherSettingsTab: View {
     private var clipboardOnPaste = AppSettings.Default.openClipboardOnPaste
     @AppStorage(AppSettings.Key.showBatteryRings)
     private var batteryRings = AppSettings.Default.showBatteryRings
+    @AppStorage(AppSettings.Key.colorPickerEnabled)
+    private var colorPicker = AppSettings.Default.colorPickerEnabled
+    @AppStorage(AppSettings.Key.calendarDefaultView)
+    private var calendarView = AppSettings.Default.calendarDefaultView
     @ObservedObject private var notes = NoteStore.shared
     @State private var confirmClearNotes = false
 
     var body: some View {
         SettingsPage {
+
+            Section("Tools") {
+
+                Picker(selection: $calendarView) {
+                    Text("Month").tag("month")
+                    Text("Week").tag("week")
+                    Text("Day").tag("day")
+                } label: {
+                    SettingLabel(
+                        title: "Calendar opens on",
+                        detail: "The view the launcher's Calendar starts in. You can still switch between Day, Week and Month once it's open."
+                    )
+                }
+
+                SettingToggle(
+                    title: "Color Picker",
+                    detail: "Adds a Color Picker tile to Tools: click anywhere on the screen to copy that colour's hex code. Off by default.",
+                    isOn: $colorPicker
+                )
+            }
 
             Section("Opening") {
 

@@ -168,7 +168,13 @@ struct IslandMorphSurface<Compact: View, Expanded: View>: View {
                                     AnimationTokens.shapeSpring
                                         .delay(AnimationTokens.contentRevealDelay)
                                 ),
-                                removal: .opacity.animation(.easeIn(duration: 0.07))
+                                // Trial: on the way out the open card's content
+                                // shrinks up into the notch with the island,
+                                // instead of vanishing and leaving only the
+                                // compact content behind.
+                                removal: .scale(scale: 0.35, anchor: .top)
+                                    .combined(with: .opacity)
+                                    .animation(.timingCurve(0.22, 0.9, 0.3, 1, duration: 0.30))
                             )
                         )
 
@@ -177,7 +183,7 @@ struct IslandMorphSurface<Compact: View, Expanded: View>: View {
                     compact
                         .frame(width: compactSize.width, height: compactSize.height)
                         .transition(
-                            .opacity.animation(.easeOut(duration: 0.14))
+                            .opacity.animation(.easeOut(duration: 0.16).delay(0.10))
                         )
                 }
             }

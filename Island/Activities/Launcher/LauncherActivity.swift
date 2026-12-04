@@ -25,6 +25,7 @@ final class LauncherActivity: ObservableObject {
         case activity
         case teleprompter
         case library
+        case calendar
     }
 
     /// The two clocks, side by side on the Clock page (Pomodoro has its own).
@@ -641,6 +642,10 @@ final class LauncherActivity: ObservableObject {
 
         case .library:
             return CGSize(width: Metrics.notesWidth, height: Metrics.notesHeight)
+
+        case .calendar:
+            // Sized to the month grid, the tallest of its three views.
+            return CGSize(width: Metrics.cameraWidth, height: 262)
 
         case .camera:
             return CGSize(width: Metrics.cameraWidth, height: Metrics.cameraHeight)
