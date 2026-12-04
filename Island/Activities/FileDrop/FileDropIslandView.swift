@@ -370,7 +370,7 @@ struct FileDropIslandView: View {
                 .foregroundStyle(targets.isEmpty ? DesignTokens.Color.secondaryText : DesignTokens.Color.primaryText)
                 .frame(maxWidth: .infinity)
                 .frame(height: DesignTokens.FileDropMetrics.bottomButtonHeight)
-                .background(Capsule().fill(Color.white.opacity(0.14)))
+                .glassButtonSurface(Capsule())
                 .contentShape(Capsule())
             }
             .menuStyle(.button)

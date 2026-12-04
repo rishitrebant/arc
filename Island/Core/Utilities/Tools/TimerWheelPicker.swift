@@ -79,18 +79,16 @@ struct TimerWheelPicker: View {
         } label: {
             Text(title)
                 .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(seconds == value ? Color.black : DesignTokens.Color.primaryText)
+                .foregroundStyle(DesignTokens.Color.primaryText)
                 .frame(width: 44, height: 44)
-                .background(
-                    Circle().fill(seconds == value ? tint : DesignTokens.Color.deviceIconBackground)
-                )
+                .glassButtonSurface(Circle(), tint: seconds == value ? tint : nil)
         }
         .buttonStyle(.plain)
     }
 }
 
 /// One wheel: scroll (trackpad or mouse wheel) and it settles on a value.
-private struct WheelColumn: View {
+struct WheelColumn: View {
 
     let range: ClosedRange<Int>
     let unit: String
@@ -164,15 +162,60 @@ private struct WheelColumn: View {
 
 /// The band behind the chosen row: Liquid Glass on macOS 26, a soft fill
 /// before it.
-private struct GlassBand: View {
+struct GlassBand: View {
 
     var body: some View {
 
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, *), AppSettings.liquidGlassEnabled {
             Color.clear
                 .glassEffect(.regular, in: Capsule())
         } else {
             Capsule().fill(Color.white.opacity(0.10))
         }
+    }
+}
+
+
+/// The Pomodoro's lengths: focus and break minutes on two wheels, on the
+/// same glass band as the Timer, in the Pomodoro's colour.
+struct PomodoroWheelPicker: View {
+
+    @Binding var focusMinutes: Int
+    @Binding var breakMinutes: Int
+
+    private let tint = DesignTokens.Color.pomodoroAccent
+    private let rowHeight: CGFloat = 38
+
+    var body: some View {
+
+        VStack(spacing: 6) {
+
+            HStack(spacing: 0) {
+                label("Focus")
+                label("Break")
+            }
+
+            ZStack {
+
+                GlassBand()
+                    .frame(height: rowHeight + 4)
+
+                HStack(spacing: 0) {
+
+                    WheelColumn(range: 1...180, unit: "min", value: $focusMinutes, tint: tint, rowHeight: rowHeight)
+
+                    WheelColumn(range: 1...60, unit: "min", value: $breakMinutes, tint: tint, rowHeight: rowHeight)
+                }
+            }
+        }
+        .frame(width: 300)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func label(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(DesignTokens.Color.secondaryText)
+            .frame(maxWidth: .infinity)
     }
 }

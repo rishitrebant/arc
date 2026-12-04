@@ -828,6 +828,9 @@ final class AppDelegate:
 
                 root
             }
+            // The island's window is never key, so tell SwiftUI it's active:
+            // Liquid Glass then shows without having to click the island.
+            .environment(\.controlActiveState, .key)
 
         windowManager.present(
             combined,

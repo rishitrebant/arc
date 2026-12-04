@@ -344,6 +344,8 @@ struct DisplaySettingsTab: View {
     private var glowIntensity = AppSettings.Default.notchGlowIntensity
     @AppStorage(AppSettings.Key.notchGlowOnHover)
     private var glowOnHover = AppSettings.Default.notchGlowOnHover
+    @AppStorage(AppSettings.Key.liquidGlassEnabled)
+    private var liquidGlass = AppSettings.Default.liquidGlassEnabled
     @AppStorage(AppSettings.Key.hoverOpenDelay)
     private var openDelay = AppSettings.Default.hoverOpenDelay
     @AppStorage(AppSettings.Key.hoverCloseDelay)
@@ -418,6 +420,12 @@ struct DisplaySettingsTab: View {
             }
 
             Section("Appearance") {
+
+                SettingToggle(
+                    title: "Liquid Glass",
+                    detail: "Buttons, boxes, search fields and the timer pickers use Liquid Glass. Needs macOS 26 or later; turn off for plain soft-grey surfaces. Applies the next time something opens.",
+                    isOn: $liquidGlass
+                )
 
                 Picker(selection: $topCorners) {
                     ForEach(ExpandedTopCorners.allCases, id: \.rawValue) { corners in

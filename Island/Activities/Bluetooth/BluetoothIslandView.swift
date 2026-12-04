@@ -182,9 +182,7 @@ struct BluetoothIslandView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(DesignTokens.Color.primaryText)
                     .frame(width: DesignTokens.DeviceCard.trailingSize, height: DesignTokens.DeviceCard.trailingSize)
-                    .background(
-                        Circle().fill(DesignTokens.Color.deviceIconBackground)
-                    )
+                    .glassButtonSurface(Circle())
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Disconnect")

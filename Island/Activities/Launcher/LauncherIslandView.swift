@@ -253,20 +253,14 @@ struct LauncherIslandView: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(DesignTokens.Color.primaryText)
                         .frame(width: 26, height: 26)
-                        .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                        .glassButtonSurface(Circle())
                 }
                 .buttonStyle(LauncherPressStyle())
                 .accessibilityLabel("Disconnect")
             }
             .padding(.horizontal, 12)
             .frame(height: Metrics.deviceCardHeight)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: Metrics.tileCornerRadius,
-                    style: .continuous
-                )
-                .fill(Color.white.opacity(0.07))
-            )
+            .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
             .transition(.opacity)
         }
     }
@@ -430,12 +424,11 @@ struct LauncherIslandView: View {
 
             } else {
 
-                RoundedRectangle(
-                    cornerRadius: Metrics.artCornerRadius,
-                    style: .continuous
-                )
-                .fill(DesignTokens.Color.deviceIconBackground)
+                Color.clear
                 .frame(width: Metrics.artSize, height: Metrics.artSize)
+                .glassButtonSurface(
+                    RoundedRectangle(cornerRadius: Metrics.artCornerRadius, style: .continuous)
+                )
                 .overlay {
                     Image(systemName: "music.note")
                         .font(.system(size: 20, weight: .medium))
@@ -486,13 +479,7 @@ struct LauncherIslandView: View {
             .padding(.horizontal, Metrics.tilePadding)
             .frame(maxWidth: .infinity)
             .frame(height: Metrics.tileHeight)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: Metrics.tileCornerRadius,
-                    style: .continuous
-                )
-                .fill(DesignTokens.Color.deviceIconBackground)
-            )
+            .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
         }
         .buttonStyle(LauncherPressStyle())
     }
@@ -547,7 +534,7 @@ struct LauncherIslandView: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(DesignTokens.Color.deviceIconBackground))
+        .glassButtonSurface(Capsule())
     }
 
     private var clockPage: some View {
@@ -563,10 +550,10 @@ struct LauncherIslandView: View {
                 Button(action: startClock) {
                     Text("Start")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.black)
+                        .foregroundStyle(Color.white)
                         .padding(.horizontal, 18)
                         .frame(height: Metrics.startButtonHeight)
-                        .background(Capsule().fill(clockTint))
+                        .glassButtonSurface(Capsule(), tint: clockTint)
                 }
                 .buttonStyle(LauncherPressStyle())
             }
@@ -624,27 +611,19 @@ struct LauncherIslandView: View {
                 } label: {
                     Text("Start")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.black)
+                        .foregroundStyle(Color.white)
                         .padding(.horizontal, 18)
                         .frame(height: Metrics.startButtonHeight)
-                        .background(Capsule().fill(DesignTokens.Color.pomodoroAccent))
+                        .glassButtonSurface(Capsule(), tint: DesignTokens.Color.pomodoroAccent)
                 }
                 .buttonStyle(LauncherPressStyle())
             }
 
-            stepperRow(
-                title: "Focus",
-                value: $activity.focusMinutes,
-                range: 1...180,
-                onSubmit: { activity.startPomodoro() }
+            PomodoroWheelPicker(
+                focusMinutes: $activity.focusMinutes,
+                breakMinutes: $activity.breakMinutes
             )
-
-            stepperRow(
-                title: "Break",
-                value: $activity.breakMinutes,
-                range: 1...60,
-                onSubmit: { activity.startPomodoro() }
-            )
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -888,7 +867,7 @@ struct LauncherIslandView: View {
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(DesignTokens.Color.primaryText)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                        .glassButtonSurface(Circle())
                 }
                 .buttonStyle(LauncherPressStyle())
                 .accessibilityLabel("Back")
@@ -959,7 +938,7 @@ struct LauncherIslandView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 32)
-            .background(Capsule().fill(DesignTokens.Color.deviceIconBackground))
+            .glassButtonSurface(Capsule())
 
             let results = library.search(libraryQuery)
 
@@ -1163,10 +1142,7 @@ struct LauncherIslandView: View {
             }
             .padding(.horizontal, Metrics.tilePadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous)
-                    .fill(DesignTokens.Color.deviceIconBackground)
-            )
+            .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
         }
         .buttonStyle(LauncherPressStyle())
     }
@@ -1186,7 +1162,7 @@ struct LauncherIslandView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(DesignTokens.Color.primaryText)
                         .frame(width: Metrics.controlSize, height: Metrics.controlSize)
-                        .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                        .glassButtonSurface(Circle())
                 }
                 .buttonStyle(LauncherPressStyle())
                 .accessibilityLabel("Back")
@@ -1200,8 +1176,8 @@ struct LauncherIslandView: View {
 
             ZStack {
 
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                Color.clear
+                    .glassButtonSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 switch camera.access {
 
@@ -1281,7 +1257,7 @@ struct LauncherIslandView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(DesignTokens.Color.primaryText)
                         .frame(width: Metrics.controlSize, height: Metrics.controlSize)
-                        .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                        .glassButtonSurface(Circle())
                 }
                 .buttonStyle(LauncherPressStyle())
                 .accessibilityLabel("Back")
@@ -1430,7 +1406,7 @@ struct LauncherIslandView: View {
                 .foregroundStyle(DesignTokens.Color.primaryText)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 30, height: 30)
-                .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                .glassButtonSurface(Circle())
         }
         .buttonStyle(LauncherPressStyle())
     }
@@ -1450,7 +1426,7 @@ struct LauncherIslandView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(DesignTokens.Color.primaryText)
                         .frame(width: Metrics.controlSize, height: Metrics.controlSize)
-                        .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                        .glassButtonSurface(Circle())
                 }
                 .buttonStyle(LauncherPressStyle())
                 .accessibilityLabel("Back")
@@ -1484,10 +1460,7 @@ struct LauncherIslandView: View {
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous)
-                        .fill(DesignTokens.Color.deviceIconBackground)
-                )
+                .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
             }
             .frame(maxHeight: .infinity)
         }
@@ -1527,10 +1500,7 @@ struct LauncherIslandView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous)
-                .fill(DesignTokens.Color.deviceIconBackground)
-        )
+        .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
     }
 
     private func rateLine(_ symbol: String, _ bytesPerSecond: Double) -> some View {
@@ -1591,7 +1561,7 @@ struct LauncherIslandView: View {
                             .foregroundStyle(DesignTokens.Color.primaryText)
                             .padding(.horizontal, 14)
                             .frame(height: Metrics.controlSize)
-                            .background(Capsule().fill(DesignTokens.Color.deviceIconBackground))
+                            .glassButtonSurface(Capsule())
                     }
                     .buttonStyle(LauncherPressStyle())
                 }
@@ -1636,7 +1606,7 @@ struct LauncherIslandView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(DesignTokens.Color.primaryText)
                 .frame(width: Metrics.controlSize, height: Metrics.controlSize)
-                .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                .glassButtonSurface(Circle())
         }
         .buttonStyle(LauncherPressStyle())
         .accessibilityLabel("Back")
@@ -1667,7 +1637,7 @@ struct LauncherIslandView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: Metrics.controlSize)
-        .background(Capsule().fill(DesignTokens.Color.deviceIconBackground))
+        .glassButtonSurface(Capsule())
     }
 
     private func clipboardRow(_ entry: ClipboardEntry) -> some View {
@@ -1726,13 +1696,7 @@ struct LauncherIslandView: View {
             .animation(AnimationTokens.stateUpdate, value: copiedID)
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: 12,
-                    style: .continuous
-                )
-                .fill(DesignTokens.Color.deviceIconBackground)
-            )
+            .glassButtonSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(LauncherPressStyle())
     }
@@ -2017,10 +1981,7 @@ struct LauncherIslandView: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(DesignTokens.Color.deviceIconBackground)
-        )
+        .glassButtonSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: - Setup components
@@ -2093,9 +2054,7 @@ struct LauncherIslandView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: Metrics.controlSize)
-            .background(
-                Capsule().fill(DesignTokens.Color.deviceIconBackground.opacity(0.7))
-            )
+            .glassButtonSurface(Capsule())
 
             stepperButton(symbol: "plus") {
                 value.wrappedValue = min(range.upperBound, value.wrappedValue + 1)
@@ -2114,7 +2073,7 @@ struct LauncherIslandView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(DesignTokens.Color.primaryText)
                 .frame(width: Metrics.controlSize, height: Metrics.controlSize)
-                .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                .glassButtonSurface(Circle())
         }
         .buttonStyle(LauncherPressStyle())
     }
@@ -2230,10 +2189,7 @@ private struct LauncherTimerRow: View {
         .animation(.easeInOut(duration: 0.22), value: slot.phase)
         .padding(.horizontal, 12)
         .frame(height: Metrics.timerRowHeight)
-        .background(
-            RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous)
-                .fill(Color.white.opacity(0.07))
-        )
+        .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
         .transition(.opacity)
     }
 
@@ -2245,7 +2201,7 @@ private struct LauncherTimerRow: View {
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                .glassButtonSurface(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(symbol == "xmark" ? "Stop" : "Pause or resume")
@@ -2279,7 +2235,7 @@ private struct SoundToggle: View {
                 .foregroundStyle(player.isAudible ? DesignTokens.Color.pomodoroAccent : DesignTokens.Color.secondaryText)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                .glassButtonSurface(Circle())
         }
         .buttonStyle(.plain)
         .help(player.isAudible ? "Pause the focus sound" : "Play the focus sound")

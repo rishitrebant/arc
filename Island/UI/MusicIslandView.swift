@@ -2927,7 +2927,7 @@ struct MusicIslandView: View {
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(DesignTokens.Color.primaryText)
             .frame(width: 26, height: 26)
-            .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+            .glassButtonSurface(Circle())
             .contentShape(Circle())
             .position(
                 x: DesignTokens.MusicMetrics.expandedWidth - airplayCenter.x,   // under shuffle

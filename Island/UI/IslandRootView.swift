@@ -422,7 +422,7 @@ struct IslandRootView: View {
                 SystemVolumeBar(volume: overlayVolume, width: 150)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 3)
-                    .background(Capsule().fill(Color(white: 0.16)))
+                    .glassButtonSurface(Capsule())
                     .offset(y: visibleSize.height - 38)
                     .transition(.opacity.combined(with: .scale(scale: 0.92)))
             }

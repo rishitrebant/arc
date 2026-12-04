@@ -184,7 +184,7 @@ struct LauncherCalendarPage: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(DesignTokens.Color.primaryText)
                     .frame(width: 28, height: 28)
-                    .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                    .glassButtonSurface(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back")
@@ -224,7 +224,7 @@ struct LauncherCalendarPage: View {
                         .frame(width: 46, height: 24)
                         .background {
                             if mode == option {
-                                Capsule().fill(DesignTokens.Color.deviceIconBackground)
+                                Capsule().fill(Color.white.opacity(0.16))
                             }
                         }
                         .contentShape(Capsule())
@@ -233,7 +233,7 @@ struct LauncherCalendarPage: View {
             }
         }
         .padding(2)
-        .background(Capsule().fill(Color.white.opacity(0.07)))
+        .glassButtonSurface(Capsule())
     }
 
     private func step(_ symbol: String, by amount: Int) -> some View {
@@ -390,10 +390,7 @@ struct LauncherCalendarPage: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(DesignTokens.Color.deviceIconBackground)
-        )
+        .glassButtonSurface(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .opacity(isPast ? 0.5 : 1)
     }
 

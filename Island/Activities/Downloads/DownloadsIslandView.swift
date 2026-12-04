@@ -233,7 +233,7 @@ struct DownloadsIslandView: View {
                 .font(.system(size: Expanded.buttonGlyphSize, weight: .semibold))
                 .foregroundStyle(DesignTokens.Color.primaryText)
                 .frame(width: Expanded.buttonSize, height: Expanded.buttonSize)
-                .background(Circle().fill(DesignTokens.Color.deviceIconBackground))
+                .glassButtonSurface(Circle())
         }
         .buttonStyle(DownloadPressStyle())
         .accessibilityLabel(label)

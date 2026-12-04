@@ -165,7 +165,7 @@ struct CalendarIslandView: View {
                     .foregroundStyle(DesignTokens.Color.primaryText)
                     .padding(.horizontal, Expanded.buttonHorizontalPadding)
                     .frame(height: Expanded.buttonHeight)
-                    .background(Capsule().fill(DesignTokens.Color.deviceIconBackground))
+                    .glassButtonSurface(Capsule())
             }
             .buttonStyle(CalendarPressStyle())
         }

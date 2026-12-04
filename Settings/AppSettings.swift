@@ -45,6 +45,7 @@ enum AppSettings {
         static let globalShortcutsEnabled = "globalShortcutsEnabled"
         static let keepClipboardHistory = "keepClipboardHistory"
         static let colorPickerEnabled = "colorPickerEnabled"
+        static let liquidGlassEnabled = "liquidGlassEnabled"
         static let hoverOpenDelay = "hoverOpenDelay"
         static let hoverCloseDelay = "hoverCloseDelay"
         static let lastTimerSeconds = "lastTimerSeconds"
@@ -70,7 +71,7 @@ enum AppSettings {
         static let showLowBatteryAlert = true
         static let showBluetoothAlert = true
         static let showBluetoothInputDevices = true
-        static let lowBatteryTriggerPercent = 20
+        static let lowBatteryTriggerPercent = 30
         static let showCapsLockIndicator = true
         static let showCalendarAlerts = true
         static let calendarLeadMinutes = 5
@@ -95,6 +96,7 @@ enum AppSettings {
         static let globalShortcutsEnabled = true
         static let keepClipboardHistory = true
         static let colorPickerEnabled = false
+        static let liquidGlassEnabled = true
         static let hoverOpenDelay = 0.35
         static let hoverCloseDelay = 0.1
         static let calendarDefaultView = "month"
@@ -307,6 +309,12 @@ enum AppSettings {
     static var lastTimerSeconds: Int {
         let stored = UserDefaults.standard.integer(forKey: Key.lastTimerSeconds)
         return stored > 0 ? stored : lastTimerMinutes * 60
+    }
+
+    /// Liquid Glass on buttons, boxes and pickers (macOS 26+). On by default.
+    static var liquidGlassEnabled: Bool {
+        UserDefaults.standard.object(forKey: Key.liquidGlassEnabled) as? Bool
+            ?? Default.liquidGlassEnabled
     }
 
     static var colorPickerEnabled: Bool {

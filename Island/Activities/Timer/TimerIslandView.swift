@@ -340,7 +340,7 @@ private struct PomodoroSoundBar: View {
                 .foregroundStyle(DesignTokens.Color.secondaryText)
                 .padding(.horizontal, 10)
                 .frame(height: 24)
-                .background(Capsule().fill(Color.white.opacity(0.09)))
+                .glassButtonSurface(Capsule())
                 .contentShape(Capsule())
             }
             .menuStyle(.button)
@@ -381,7 +381,7 @@ private struct PomodoroSoundBar: View {
                     .foregroundStyle(DesignTokens.Color.primaryText)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 26, height: 24)
-                    .background(Capsule().fill(Color.white.opacity(0.09)))
+                    .glassButtonSurface(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(player.isAudible ? "Pause sound" : "Play sound")
