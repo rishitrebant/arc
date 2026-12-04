@@ -22,7 +22,9 @@ final class WaterActivity: ObservableObject {
         isActiveSubject.eraseToAnyPublisher()
     }
 
-    static let interval: TimeInterval = 3600
+    /// Seconds between reminders — set in Settings (an hour by default).
+    static var interval: TimeInterval { TimeInterval(AppSettings.waterIntervalMinutes * 60) }
+    private var scheduledInterval: TimeInterval = 0
     private static let displayDuration: TimeInterval = 7
 
     private var timer: Timer?
@@ -47,21 +49,29 @@ final class WaterActivity: ObservableObject {
         timer?.invalidate()
     }
 
-    /// Starts or stops the hourly clock to match the Settings toggle.
+    /// Starts, stops or re-times the reminder clock to match Settings.
     private func apply() {
 
         let enabled = UserDefaults.standard.bool(forKey: AppSettings.Key.waterReminderEnabled)
+        let interval = Self.interval
+
+        // The interval changed while it was running: start over with it.
+        if enabled, timer != nil, interval != scheduledInterval {
+            timer?.invalidate()
+            timer = nil
+        }
 
         if enabled, timer == nil {
 
-            let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.remind() }
             }
 
             timer.tolerance = timer.timeInterval * 0.25
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
-            nextReminder = Date().addingTimeInterval(Self.interval)
+            scheduledInterval = interval
+            nextReminder = Date().addingTimeInterval(interval)
 
         } else if !enabled, timer != nil {
 
@@ -74,7 +84,7 @@ final class WaterActivity: ObservableObject {
 
     private func remind() {
 
-        nextReminder = Date().addingTimeInterval(Self.interval)
+        nextReminder = Date().addingTimeInterval(scheduledInterval)
 
         guard !isActive else { return }
 

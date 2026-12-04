@@ -123,6 +123,7 @@ private struct SettingsPage<Content: View>: View {
     var body: some View {
         Form { content }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
     }
 }
 
@@ -837,11 +838,20 @@ struct AlertsSettingsTab: View {
     private var showDownloads = AppSettings.Default.showDownloadProgress
     @AppStorage(AppSettings.Key.waterReminderEnabled)
     private var waterReminder = AppSettings.Default.waterReminderEnabled
+    @AppStorage(AppSettings.Key.waterIntervalMinutes)
+    private var waterInterval = AppSettings.Default.waterIntervalMinutes
     @AppStorage(AppSettings.Key.volumeIndicatorEnabled)
     private var volumeIndicator = AppSettings.Default.volumeIndicatorEnabled
     @State private var saverMessage = ""
     @AppStorage(AppSettings.Key.screenSaverEnabled)
     private var screenSaverEnabled = AppSettings.Default.screenSaverEnabled
+
+    private static func intervalTitle(_ minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes) minutes" }
+        if minutes == 60 { return "1 hour" }
+        if minutes % 60 == 0 { return "\(minutes / 60) hours" }
+        return "\(minutes / 60) h \(minutes % 60) min"
+    }
 
     var body: some View {
         SettingsPage {
@@ -850,9 +860,21 @@ struct AlertsSettingsTab: View {
 
                 SettingToggle(
                     title: "Drink water",
-                    detail: "A small reminder in the island every hour. No notification, so nothing to allow.",
+                    detail: "A small reminder in the island. No notification, so nothing to allow.",
                     isOn: $waterReminder
                 )
+
+                Picker(selection: $waterInterval) {
+                    ForEach([15, 20, 30, 45, 60, 90, 120, 180], id: \.self) { minutes in
+                        Text(Self.intervalTitle(minutes)).tag(minutes)
+                    }
+                } label: {
+                    SettingLabel(
+                        title: "Remind me every",
+                        detail: "How often. The ring in the launcher counts down to the next one."
+                    )
+                }
+                .disabled(!waterReminder)
             }
 
             Section("Calendar") {

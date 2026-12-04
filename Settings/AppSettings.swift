@@ -52,6 +52,7 @@ enum AppSettings {
         static let calendarDefaultView = "calendarDefaultView"
         static let lastTimerMinutes = "lastTimerMinutes"
         static let waterReminderEnabled = "waterReminderEnabled"
+        static let waterIntervalMinutes = "waterIntervalMinutes"
         static let cornerRoundness = "cornerRoundness"
         static let bounceAmount = "bounceAmount"
         static let volumeIndicatorEnabled = "volumeIndicatorEnabled"
@@ -102,6 +103,7 @@ enum AppSettings {
         static let calendarDefaultView = "month"
         static let lastTimerMinutes = 10
         static let waterReminderEnabled = false
+        static let waterIntervalMinutes = 60
         static let cornerRoundness: Double = 1
         static let bounceAmount: Double = 0.3
         static let volumeIndicatorEnabled = true
@@ -315,6 +317,12 @@ enum AppSettings {
     static var liquidGlassEnabled: Bool {
         UserDefaults.standard.object(forKey: Key.liquidGlassEnabled) as? Bool
             ?? Default.liquidGlassEnabled
+    }
+
+    /// Minutes between drink-water reminders.
+    static var waterIntervalMinutes: Int {
+        let stored = UserDefaults.standard.integer(forKey: Key.waterIntervalMinutes)
+        return stored > 0 ? min(stored, 720) : Default.waterIntervalMinutes
     }
 
     static var colorPickerEnabled: Bool {

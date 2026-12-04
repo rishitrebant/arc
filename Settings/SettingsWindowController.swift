@@ -103,13 +103,13 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .launcher: return "square.grid.2x2.fill"
-        case .display: return "display"
-        case .media: return "play.circle.fill"
+        case .launcher: return "rectangle.grid.2x2.fill"
+        case .display: return "sun.max.fill"
+        case .media: return "music.note"
         case .timers: return "timer"
-        case .devices: return "headphones"
+        case .devices: return "airpodspro"
         case .alerts: return "bell.badge.fill"
-        case .shelf: return "tray.full.fill"
+        case .shelf: return "tray.and.arrow.down.fill"
         case .general: return "gearshape.fill"
         case .about: return "info.circle.fill"
         }
@@ -210,6 +210,10 @@ private struct SettingsRoot: View {
 
             Spacer(minLength: 0)
 
+            Divider()
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
+
             VStack(alignment: .leading, spacing: 2) {
                 row(.general)
                 row(.about)
@@ -227,13 +231,27 @@ private struct SettingsRoot: View {
             HStack(spacing: 10) {
 
                 Image(systemName: section.symbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(section.tint))
+                    .frame(width: 26, height: 26)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [section.tint.opacity(0.75), section.tint],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 0.6)
+                            )
+                    )
 
                 Text(section.title)
                     .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(selection == section ? Color.white : Color.primary)
 
                 Spacer()
             }
@@ -241,7 +259,7 @@ private struct SettingsRoot: View {
             .frame(height: 36)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(selection == section ? Color.primary.opacity(0.12) : Color.clear)
+                    .fill(selection == section ? Color.accentColor : Color.clear)
             )
             .contentShape(Rectangle())
         }
