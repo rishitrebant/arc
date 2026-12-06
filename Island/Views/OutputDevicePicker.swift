@@ -156,6 +156,13 @@ extension Notification.Name {
             "IslandOutputPickerWillPresent"
         )
 
+    /// A pop-up menu inside the island (a "Sound" or "Convert to" menu) just
+    /// closed. Unlike the output picker, the island stays open afterwards.
+    static let islandMenuDidEnd =
+        Notification.Name(
+            "IslandMenuDidEnd"
+        )
+
     static let islandOutputPickerDidDismiss =
         Notification.Name(
             "IslandOutputPickerDidDismiss"
@@ -168,4 +175,44 @@ extension Notification.Name {
         Notification.Name(
             "IslandRequestCollapse"
         )
+}
+
+
+/// Whether a pop-up menu is open anywhere in ARC. The island must not
+/// close while you choose from one: the menu sits outside the island, so
+/// the cursor "leaves" it, and picking an item is a click "elsewhere".
+@MainActor
+enum MenuTracking {
+
+    private(set) static var depth = 0
+    private static var lastEnd = Date.distantPast
+    private static var installed = false
+
+    /// True while a menu is open, and for a moment after it closes.
+    static var isSuppressingCollapse: Bool {
+        depth > 0 || Date().timeIntervalSince(lastEnd) < 0.8
+    }
+
+    static func install() {
+
+        guard !installed else { return }
+        installed = true
+
+        let center = NotificationCenter.default
+
+        center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                depth += 1
+                center.post(name: .islandOutputPickerWillPresent, object: nil)
+            }
+        }
+
+        center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                depth = max(0, depth - 1)
+                lastEnd = Date()
+                center.post(name: .islandMenuDidEnd, object: nil)
+            }
+        }
+    }
 }

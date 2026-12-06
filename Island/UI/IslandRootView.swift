@@ -415,6 +415,15 @@ struct IslandRootView: View {
                 ) { _ in
                     showVolumeBar()
                 }
+                // A pop-up menu closed: the island stays open. If the cursor
+                // is elsewhere, the ordinary hover-away or click-away
+                // closes it later. (Here, not on `body`, which is already
+                // at the type-checker's limit.)
+                .onReceive(
+                    NotificationCenter.default.publisher(for: .islandMenuDidEnd)
+                ) { _ in
+                    isOutputPickerOpen = false
+                }
 
             // Music's own card already carries a volume row.
             if volumeBarVisible, isExpanded, renderedActivity?.kind != .music, overlayVolume.isAvailable {

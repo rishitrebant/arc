@@ -403,6 +403,12 @@ final class LauncherActivity: ObservableObject {
 
     private func checkHover() {
 
+        // A menu is open: the cursor is on it, not "away".
+        if MenuTracking.isSuppressingCollapse {
+            leftAt = nil
+            return
+        }
+
         if isPinnedOpen {
             hasBeenHovered = true
             leftAt = nil

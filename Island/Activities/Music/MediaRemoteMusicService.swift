@@ -1001,12 +1001,17 @@ final class MediaRemoteMusicService:
 
     // MARK: - Supported Music
 
-    private func handleSupportedMusic(
-        _ payload:
-            AdapterPayload,
+    /// When we last sent play/pause ourselves (a pause after this is real).
+    private var lastUserToggleAt = Date.distantPast
 
-        app:
-            MusicApp
+    /// A pause event the stream sent that we're double-checking with the
+    /// app itself before showing it.
+    private var pendingPauseCheck: UUID?
+
+    private func handleSupportedMusic(
+        _ payload: AdapterPayload,
+        app: MusicApp,
+        verified: Bool = false
     ) {
 
         // A real event from the music app is fresher than any pending
@@ -1079,6 +1084,53 @@ final class MediaRemoteMusicService:
             isPlaying =
                 rate > 0.01
         }
+
+        // -------------------------------------------------------------
+        // FALSE-PAUSE GUARD
+        //
+        // Apple Music's stream sometimes reports "rate 0" for a moment
+        // while it's really still playing (between songs on a station,
+        // buffering, or while another process starts web audio). Showing
+        // that as Paused is the glitch. When something that WAS playing
+        // is suddenly reported paused, and we didn't cause it, ask the app
+        // itself first and only believe the pause if it agrees.
+        // -------------------------------------------------------------
+        if
+            !verified,
+            !isPlaying,
+            let previous = lastSupportedState,
+            previous.isPlaying,
+            previous.title == (payload.title ?? ""),
+            Date().timeIntervalSince(lastUserToggleAt) > 2
+        {
+            let check = UUID()
+            pendingPauseCheck = check
+
+            let appName = app == .appleMusic ? "Music" : "Spotify"
+
+            Task { @MainActor [weak self] in
+
+                let outcome = await AppleScriptRunner.run(
+                    "tell application \"\(appName)\" to return player state as text"
+                )
+
+                guard let self, self.pendingPauseCheck == check else { return }
+
+                self.pendingPauseCheck = nil
+
+                if case .success(let text) = outcome, text.lowercased() == "playing" {
+                    debugLog("⏭️ Ignoring a false pause — \(appName) is still playing.")
+                    return
+                }
+
+                self.handleSupportedMusic(payload, app: app, verified: true)
+            }
+
+            return
+        }
+
+        // A real update supersedes any pause check still waiting.
+        pendingPauseCheck = nil
 
         let reportedElapsed =
             max(
@@ -1293,6 +1345,9 @@ final class MediaRemoteMusicService:
     // MARK: - Playback Commands
 
     func togglePlayPause() {
+
+        lastUserToggleAt = Date()
+
 
         sendCommand(
             2

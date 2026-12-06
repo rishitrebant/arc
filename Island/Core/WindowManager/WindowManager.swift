@@ -544,6 +544,8 @@ final class WindowManager {
 
     private func startMouseTracking() {
 
+        MenuTracking.install()
+
         guard localMouseMonitor == nil else {
             return
         }
@@ -895,6 +897,9 @@ final class WindowManager {
     /// expanded somewhere; a random click while everything's compact is
     /// a no-op, not a broadcast.
     private func handlePotentialOutsideClick() {
+
+        // Choosing from a pop-up menu isn't a click elsewhere.
+        guard !MenuTracking.isSuppressingCollapse else { return }
 
         guard
             activeScreenID != nil
