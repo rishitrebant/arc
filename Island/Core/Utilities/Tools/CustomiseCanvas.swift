@@ -6,6 +6,12 @@ import SwiftUI
 /// moves as you do. Drag to the tray to hide.
 struct CustomiseCanvas: View {
 
+    /// The page keeps the tray pinned at the top, so anything can be dragged
+    /// out of it (or into it) however far down the layout you've scrolled.
+    enum Part { case tray, layout }
+
+    let part: Part
+
     @ObservedObject private var layout = LauncherLayout.shared
 
     /// What's being dragged is carried as text: `tile:<name>`, `top:<name>`
@@ -31,19 +37,28 @@ struct CustomiseCanvas: View {
 
     var body: some View {
 
-        VStack(alignment: .leading, spacing: 22) {
+        Group {
+            switch part {
 
-            caption("Launcher", "What you see when you click the notch.")
-            launcherMock
+            case .tray:
+                VStack(alignment: .leading, spacing: 8) {
+                    caption("Not shown", "Drag here to hide something, or out of here to bring it back.")
+                    tray
+                }
 
-            caption("Tools menu", "What's behind the Tools tile.")
-            toolsMock
+            case .layout:
+                VStack(alignment: .leading, spacing: 22) {
 
-            caption("Drop a file on the notch", "Drag the four windows into the order you like.")
-            shelfMock
+                    caption("Launcher", "What you see when you click the notch.")
+                    launcherMock
 
-            caption("Not shown", "Drag here to hide something. Its keyboard shortcut still works.")
-            tray
+                    caption("Tools menu", "What's behind the Tools tile.")
+                    toolsMock
+
+                    caption("Drop a file on the notch", "Drag the four windows into the order you like.")
+                    shelfMock
+                }
+            }
         }
         .animation(.smooth(duration: 0.3), value: layout.home)
         .animation(.smooth(duration: 0.3), value: layout.tools)

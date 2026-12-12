@@ -325,8 +325,6 @@ struct LauncherSettingsTab: View {
     private var clipboardOnPaste = AppSettings.Default.openClipboardOnPaste
     @AppStorage(AppSettings.Key.showBatteryRings)
     private var batteryRings = AppSettings.Default.showBatteryRings
-    @AppStorage(AppSettings.Key.colorPickerEnabled)
-    private var colorPicker = AppSettings.Default.colorPickerEnabled
     @AppStorage(AppSettings.Key.calendarDefaultView)
     private var calendarView = AppSettings.Default.calendarDefaultView
     @ObservedObject private var notes = NoteStore.shared
@@ -348,11 +346,6 @@ struct LauncherSettingsTab: View {
                     )
                 }
 
-                SettingToggle(
-                    title: "Color Picker",
-                    detail: "Adds a Color Picker tile to Tools: click anywhere on the screen to copy that colour's hex code. Off by default.",
-                    isOn: $colorPicker
-                )
             }
 
             Section("Opening") {
@@ -1354,22 +1347,34 @@ struct CustomiseSettingsTab: View {
     @ObservedObject private var layout = LauncherLayout.shared
 
     var body: some View {
-        SettingsPage {
 
-            Section("Style") {
-                LauncherStylePicker()
-            }
+        VStack(spacing: 0) {
 
-            Section {
-                CustomiseCanvas()
-            } header: {
-                Text("Layout — drag anything where you want it. Drop on the left half of another to go before it, the right half to go after.")
-            }
+            // Pinned: what's hidden. Drag out of it, or into it, from anywhere.
+            CustomiseCanvas(part: .tray)
+                .padding(.horizontal, 26)
+                .padding(.vertical, 12)
+                .frame(maxHeight: 190)
 
-            Section {
-                HStack {
-                    Spacer()
-                    Button("Reset Layout") { layout.reset() }
+            Divider()
+
+            SettingsPage {
+
+                Section {
+                    CustomiseCanvas(part: .layout)
+                } header: {
+                    Text("Layout — drag anything where you want it. Drop on the left half of another to go before it, the right half to go after.")
+                }
+
+                Section("Style") {
+                    LauncherStylePicker()
+                }
+
+                Section {
+                    HStack {
+                        Spacer()
+                        Button("Reset Layout") { layout.reset() }
+                    }
                 }
             }
         }
@@ -1536,5 +1541,146 @@ struct CardsSettingsTab: View {
                 }
             }
         }
+    }
+}
+
+
+// MARK: - Privacy & Legal
+
+struct LegalSettingsTab: View {
+
+    private enum Document: String, CaseIterable, Identifiable {
+        case privacy = "Privacy Policy"
+        case terms = "Terms of Use"
+        case notices = "Third-party notices"
+        var id: String { rawValue }
+
+        var text: String {
+            switch self {
+            case .privacy: return LegalText.privacy
+            case .terms: return LegalText.terms
+            case .notices: return LegalText.notices
+            }
+        }
+    }
+
+    @State private var document: Document = .privacy
+
+    var body: some View {
+        SettingsPage {
+
+            Section {
+
+                Picker(selection: $document) {
+                    ForEach(Document.allCases) { Text($0.rawValue).tag($0) }
+                } label: {
+                    SettingLabel(
+                        title: "Document",
+                        detail: "These match this version of ARC. ARC collects no personal data and runs no servers."
+                    )
+                }
+
+            }
+
+            Section {
+                LegalDocumentView(text: document.text)
+            }
+        }
+    }
+}
+
+/// A small renderer for the legal documents: headings, bullets, paragraphs
+/// and code blocks.
+private struct LegalDocumentView: View {
+
+    let text: String
+
+    private struct Block: Identifiable {
+        enum Kind { case title, heading, bullet, paragraph, code }
+        let id = UUID()
+        let kind: Kind
+        let text: String
+    }
+
+    private var blocks: [Block] {
+
+        var result: [Block] = []
+        var code: [String]?
+
+        for line in text.components(separatedBy: "\n") {
+
+            if line.hasPrefix("```") {
+                if let lines = code {
+                    result.append(Block(kind: .code, text: lines.joined(separator: "\n")))
+                    code = nil
+                } else {
+                    code = []
+                }
+                continue
+            }
+
+            if code != nil {
+                code?.append(line)
+            } else if line.hasPrefix("# ") {
+                result.append(Block(kind: .title, text: String(line.dropFirst(2))))
+            } else if line.hasPrefix("## ") {
+                result.append(Block(kind: .heading, text: String(line.dropFirst(3))))
+            } else if line.hasPrefix("- ") {
+                result.append(Block(kind: .bullet, text: String(line.dropFirst(2))))
+            } else if !line.trimmingCharacters(in: .whitespaces).isEmpty {
+                result.append(Block(kind: .paragraph, text: line))
+            }
+        }
+
+        return result
+    }
+
+    private func styled(_ text: String) -> AttributedString {
+        (try? AttributedString(
+            markdown: text,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(text)
+    }
+
+    var body: some View {
+
+        VStack(alignment: .leading, spacing: 10) {
+
+            ForEach(blocks) { block in
+
+                switch block.kind {
+
+                case .title:
+                    Text(block.text).font(.system(size: 20, weight: .bold))
+
+                case .heading:
+                    Text(block.text)
+                        .font(.system(size: 15, weight: .semibold))
+                        .padding(.top, 8)
+
+                case .bullet:
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("•").foregroundStyle(.secondary)
+                        Text(styled(block.text)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.system(size: 13))
+
+                case .paragraph:
+                    Text(styled(block.text))
+                        .font(.system(size: 13))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                case .code:
+                    Text(block.text)
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+                }
+            }
+        }
+        .textSelection(.enabled)
     }
 }

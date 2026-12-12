@@ -506,7 +506,7 @@ struct LauncherIslandView: View {
                             .frame(height: 24)
                     }
 
-                    label(title, status: status, reserveLines: glyph > 36)
+                    label(title, status: status)
                 }
                 .padding(.horizontal, glyph > 36 ? 3 : Metrics.tilePadding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -524,7 +524,7 @@ struct LauncherIslandView: View {
                         .foregroundStyle(tint)
                         .frame(height: glyph > 36 ? 32 : 24)
 
-                    label(title, status: status, reserveLines: glyph > 36)
+                    label(title, status: status)
                 }
                 .padding(.horizontal, glyph > 36 ? 3 : Metrics.tilePadding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -555,7 +555,7 @@ struct LauncherIslandView: View {
                                 )
                         )
 
-                    label(title, status: status, reserveLines: glyph > 36)
+                    label(title, status: status)
                 }
                 .padding(.horizontal, 2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -595,12 +595,9 @@ struct LauncherIslandView: View {
             Text(title)
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(DesignTokens.Color.primaryText)
-                .lineLimit(2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                // In the Tools grid every name gets room for two lines, so
-                // the icons all sit on one line.
-                .frame(height: reserveLines ? 28 : nil, alignment: .top)
 
             if let status {
                 Text(status)
@@ -1177,7 +1174,7 @@ struct LauncherIslandView: View {
     /// Launcher); the grid stays even either way.
     private var toolTiles: [[AnyView]] {
 
-        let items = layout.tools.filter { $0 != .colorPicker || AppSettings.colorPickerEnabled }
+        let items = layout.tools
 
         let tiles: [AnyView] = items.map { item in
 

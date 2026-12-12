@@ -12,7 +12,5 @@
     <string>ARC shows your Apple Music playlists, favourites and recent songs in the launcher, and plays them in Music.</string>
     <key>NSCameraUsageDescription</key>
     <string>ARC shows a live mirror from your camera when you open Camera in the launcher. It is never recorded.</string>
-    <key>SUEnableAutomaticChecks</key>
-    <true/>
 </dict>
 </plist>

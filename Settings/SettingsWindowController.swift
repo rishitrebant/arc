@@ -55,7 +55,7 @@ final class SettingsWindowController {
 
         // A sidebar window: the title bar melts into the content and the
         // traffic lights sit over the sidebar.
-        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.title = "Settings"
@@ -63,6 +63,8 @@ final class SettingsWindowController {
         window.setContentSize(
             NSSize(width: Self.windowWidth, height: Self.windowHeight)
         )
+        window.contentMinSize = NSSize(width: 640, height: 420)
+        window.setFrameAutosaveName("ARCSettingsWindow")
         window.center()
 
         return window
@@ -83,7 +85,7 @@ final class SettingsWindowController {
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
 
-    case customise, cards, launcher, display, media, timers, devices, alerts, shelf, shortcuts, general, about
+    case customise, cards, launcher, display, media, timers, devices, alerts, shelf, shortcuts, legal, general, about
 
     var id: String { rawValue }
 
@@ -99,6 +101,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .alerts: return "Alerts"
         case .shelf: return "Shelf"
         case .shortcuts: return "Shortcuts"
+        case .legal: return "Privacy & Legal"
         case .general: return "General"
         case .about: return "About"
         }
@@ -116,6 +119,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .alerts: return "bell.badge.fill"
         case .shelf: return "tray.and.arrow.down.fill"
         case .shortcuts: return "command"
+        case .legal: return "hand.raised.fill"
         case .general: return "gearshape.fill"
         case .about: return "info.circle.fill"
         }
@@ -133,13 +137,14 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .alerts: return Color(red: 0.95, green: 0.40, blue: 0.35)
         case .shelf: return Color(red: 0.55, green: 0.40, blue: 0.90)
         case .shortcuts: return Color(red: 0.30, green: 0.35, blue: 0.45)
+        case .legal: return Color(red: 0.20, green: 0.45, blue: 0.90)
         case .general: return Color(white: 0.55)
         case .about: return Color(white: 0.45)
         }
     }
 
     /// The features group; General and About are pinned at the bottom.
-    var isFeature: Bool { self != .general && self != .about }
+    var isFeature: Bool { self != .general && self != .about && self != .legal }
 }
 
 private struct SettingsRoot: View {
@@ -230,6 +235,7 @@ private struct SettingsRoot: View {
                 .padding(.bottom, 6)
 
             VStack(alignment: .leading, spacing: 2) {
+                row(.legal)
                 row(.general)
                 row(.about)
             }
@@ -295,6 +301,7 @@ private struct SettingsRoot: View {
         case .alerts: AlertsSettingsTab()
         case .shelf: ShelfSettingsTab()
         case .shortcuts: ShortcutsSettingsTab()
+        case .legal: LegalSettingsTab()
         case .general: GeneralSettingsTab()
         case .about: AboutSettingsTab()
         }

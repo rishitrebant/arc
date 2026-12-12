@@ -177,7 +177,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .screenshot:
             command("screenshot")
         case .colorPicker:
-            if AppSettings.colorPickerEnabled { command("pickColor") }
+            command("pickColor")
         case .cleanKeys:
             command("cleanKeys")
         case .keepAwake:

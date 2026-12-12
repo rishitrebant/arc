@@ -155,11 +155,11 @@ final class LauncherLayout: ObservableObject {
         var topRight: [TopBarItem]?
     }
 
-    static let defaultHome: [LauncherItem] = [.clock, .pomodoro, .clipboard, .notes]
+    static let defaultHome: [LauncherItem] = [.pomodoro, .clipboard, .copyText]
 
     static let defaultTools: [LauncherItem] = [
-        .camera, .copyText, .calendar, .colorPicker,
-        .screenshot, .activity, .teleprompter, .cleanKeys, .keepAwake
+        .camera, .calendar, .screenshot, .activity,
+        .cleanKeys, .keepAwake, .clock, .notes
     ]
 
     /// The order of the four drop windows (Convert, AirDrop, Shelf, Compress).
@@ -193,6 +193,14 @@ final class LauncherLayout: ObservableObject {
 
             home = saved.home
             tools = saved.tools + newcomers
+
+            // The Color Picker used to have an on/off switch (off by
+            // default); now it's on or off by where you put it. A layout
+            // saved with it in the Tools menu, from before, loses it unless
+            // the switch was on.
+            if !UserDefaults.standard.bool(forKey: "colorPickerEnabled") {
+                tools.removeAll { $0 == .colorPicker }
+            }
             topLeft = saved.topLeft ?? [.volume]
             topRight = saved.topRight ?? [.water, .batteries]
 
