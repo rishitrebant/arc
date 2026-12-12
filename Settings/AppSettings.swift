@@ -45,6 +45,8 @@ enum AppSettings {
         static let globalShortcutsEnabled = "globalShortcutsEnabled"
         static let keepClipboardHistory = "keepClipboardHistory"
         static let colorPickerEnabled = "colorPickerEnabled"
+        static let launcherStyle = "launcherStyle"
+        static let fileDropMode = "fileDropMode"
         static let liquidGlassEnabled = "liquidGlassEnabled"
         static let hoverOpenDelay = "hoverOpenDelay"
         static let hoverCloseDelay = "hoverCloseDelay"
@@ -97,6 +99,8 @@ enum AppSettings {
         static let globalShortcutsEnabled = true
         static let keepClipboardHistory = true
         static let colorPickerEnabled = false
+        static let launcherStyle = LauncherStyle.classic.rawValue
+        static let fileDropMode = FileDropMode.zones.rawValue
         static let liquidGlassEnabled = true
         static let hoverOpenDelay = 0.35
         static let hoverCloseDelay = 0.1
@@ -325,6 +329,11 @@ enum AppSettings {
         return stored > 0 ? min(stored, 720) : Default.waterIntervalMinutes
     }
 
+    /// What dragging a file to the notch does.
+    static var fileDropMode: FileDropMode {
+        FileDropMode(rawValue: UserDefaults.standard.string(forKey: Key.fileDropMode) ?? "") ?? .zones
+    }
+
     static var colorPickerEnabled: Bool {
         UserDefaults.standard.object(forKey: Key.colorPickerEnabled) as? Bool
             ?? Default.colorPickerEnabled
@@ -490,6 +499,56 @@ enum ExpandedTopCorners: String, CaseIterable {
         switch self {
         case .rounded: return "Rounded"
         case .blended: return "Blended into the notch"
+        }
+    }
+}
+
+
+enum FileDropMode: String, CaseIterable {
+
+    /// Four windows to drop on: Convert, AirDrop, Shelf, Compress.
+    case zones
+
+    /// Straight to the shelf, as before.
+    case shelf
+
+    /// Nothing happens.
+    case off
+
+    var title: String {
+        switch self {
+        case .zones: return "Show Convert, AirDrop, Shelf and Compress"
+        case .shelf: return "Add straight to the shelf"
+        case .off: return "Do nothing"
+        }
+    }
+}
+
+
+/// How the launcher draws its buttons. Three looks, compared on the notch
+/// apps people pay for: glass tiles (ARC's own), app-icon squares (the
+/// NotchNook way) and quiet round buttons (the Alcove way).
+enum LauncherStyle: String, CaseIterable, Identifiable {
+
+    case classic, tiles, icons, minimal
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .classic: return "Classic"
+        case .tiles: return "Glass tiles"
+        case .icons: return "App icons"
+        case .minimal: return "Minimal"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .classic: return "Soft flat tiles, the icon and its name. How ARC has always looked."
+        case .tiles: return "Frosted Liquid Glass tiles with a round badge behind each icon."
+        case .icons: return "Coloured app-icon squares, no boxes around them. Familiar, like a Dock."
+        case .minimal: return "Small round glass buttons and nothing else. The quietest."
         }
     }
 }

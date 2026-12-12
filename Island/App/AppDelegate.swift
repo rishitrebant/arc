@@ -427,6 +427,9 @@ final class AppDelegate:
 
                 return self.fileDropActivity.isDragHovering
                     || self.fileDropActivity.isShowingFreshReveal
+                    // The choose-a-format and result panels are open: the
+                    // window must take clicks there, or it can't be closed.
+                    || self.fileDropActivity.showsZones
             }
 
         // Per direct request: clicking anywhere else on screen should

@@ -26,6 +26,7 @@ struct MusicIslandView: View {
     @StateObject private var outputDeviceManager = AudioOutputDeviceManager()
     @StateObject private var systemVolume = SystemVolumeControl()
     @StateObject private var shuffle = ShuffleControl()
+    @ObservedObject private var cardOptions = CardOptions.shared
     @State private var uiIsPlaying: Bool
 
     // MARK: - Skip Button "Leapfrog" Animation
@@ -649,12 +650,12 @@ struct MusicIslandView: View {
 
                 nextButton
 
-                airplayButton
-                shuffleButton
-                volumeRow
+                if cardOptions.on(.musicAirPlay) { airplayButton }
+                if cardOptions.on(.musicShuffle) { shuffleButton }
+                if cardOptions.on(.musicVolume) { volumeRow }
 
 
-                libraryJumpButton
+                if cardOptions.on(.musicLibrary) { libraryJumpButton }
             }
 
         }

@@ -74,6 +74,10 @@ final class FileDropActivity: ObservableObject {
     /// that).
     func dragEntered(itemCount: Int) {
 
+        // Turned off in Settings: dragging to the notch does nothing.
+        guard AppSettings.fileDropMode != .off else { return }
+
+
         // Cancels a pending debounced exit (see `dragExited` below) —
         // the drag came back before it fired, so nothing should reset.
         dragExitDebounceWorkItem?.cancel()
@@ -136,6 +140,9 @@ final class FileDropActivity: ObservableObject {
     /// the old shelf/AirDrop tile split went away.
     func dropOnShelf(files: [DroppedFile]) {
 
+        guard AppSettings.fileDropMode != .off || pending != nil else { return }
+
+
         dragRevealWorkItem?.cancel()
         dragRevealWorkItem = nil
         dragExitDebounceWorkItem?.cancel()
@@ -187,34 +194,231 @@ final class FileDropActivity: ObservableObject {
 
     /// Converts what's on the shelf to `target`. The results land on the
     /// shelf as new files; the originals stay where they are.
+    // MARK: - Drop zones (Convert, Compress, AirDrop, Shelf)
+
+    /// The four windows a dragged file can be dropped on.
+    enum Zone: String, CaseIterable, Identifiable {
+        case shelf, convert, airDrop, compress
+        var id: String { rawValue }
+
+        static let defaultOrder: [Zone] = [.convert, .airDrop, .shelf, .compress]
+    }
+
+    /// Files dropped on Convert or Compress, waiting for a choice of format
+    /// or method.
+    struct PendingDrop: Identifiable {
+        let id = UUID()
+        let zone: Zone
+        let files: [DroppedFile]
+    }
+
+    @Published private(set) var pending: PendingDrop?
+
+    /// "Converting…" while it works; the outcome after.
+    @Published private(set) var workMessage: String?
+    @Published private(set) var isWorkingOnDrop = false
+    @Published private(set) var resultURLs: [URL] = []
+
+    private var pendingTimeout: DispatchWorkItem?
+    private var resultClear: DispatchWorkItem?
+
+    /// A file was dropped on one of the zones.
+    func drop(files: [DroppedFile], on zone: Zone) {
+
+        guard !files.isEmpty else { return }
+
+        switch zone {
+
+        case .shelf:
+            dropOnShelf(files: files)
+
+        case .airDrop:
+            endDrag()
+            presentAirDropPicker?(files.map(\.url))
+
+        case .convert, .compress:
+            endDrag()
+            resultURLs = []
+            workMessage = nil
+            pending = PendingDrop(zone: zone, files: files)
+            publishActive()
+            schedulePendingTimeout()
+        }
+    }
+
+    private func endDrag() {
+
+        dragRevealWorkItem?.cancel()
+        dragRevealWorkItem = nil
+        dragExitDebounceWorkItem?.cancel()
+        dragExitDebounceWorkItem = nil
+
+        isDragNear = false
+        isDragHovering = false
+    }
+
+    /// Nothing to convert to: offer the other window for the same files.
+    func switchPending(to zone: Zone) {
+
+        guard let pending, !isWorkingOnDrop else { return }
+
+        self.pending = PendingDrop(zone: zone, files: pending.files)
+        schedulePendingTimeout()
+    }
+
+    func cancelPending() {
+
+        pendingTimeout?.cancel()
+        pending = nil
+        isWorkingOnDrop = false
+        publishActive()
+    }
+
+    private func schedulePendingTimeout() {
+
+        pendingTimeout?.cancel()
+
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.isWorkingOnDrop else { return }
+            self.cancelPending()
+        }
+
+        pendingTimeout = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (pendingHasNothingToOffer ? 8 : 30), execute: work)
+    }
+
+    private var pendingHasNothingToOffer: Bool {
+        pending?.zone == .convert && pendingTargets.isEmpty
+    }
+
+    /// Formats the dropped files can become.
+    var pendingTargets: [ConversionTarget] {
+        FileConverter.targets(for: pending?.files.map(\.url) ?? [])
+    }
+
+    var pendingCompressions: [CompressionOption] {
+        FileCompressor.options(for: pending?.files.map(\.url) ?? [])
+    }
+
+    private func jobs(for files: [DroppedFile]) -> [(source: URL, name: String, home: URL)] {
+        files.map {
+            (source: $0.url, name: $0.displayName, home: OutputLocation.folder(forOriginal: $0.originalURL))
+        }
+    }
+
+    private func jobs(for items: [ShelfItem]) -> [(source: URL, name: String, home: URL)] {
+        items.map {
+            (source: $0.url, name: $0.displayName, home: OutputLocation.folder(forOriginal: $0.originalURL))
+        }
+    }
+
+    /// Converts what was dropped on the Convert zone.
+    func convertPending(to target: ConversionTarget) {
+
+        guard let pending, !isWorkingOnDrop else { return }
+
+        run(jobs(for: pending.files), working: "Converting…") { jobs in
+            await FileConverter.convert(jobs, to: target)
+        } done: { count in
+            "Converted \(count) file\(count == 1 ? "" : "s") to \(target.title)"
+        }
+    }
+
+    /// Compresses what was dropped on the Compress zone.
+    func compressPending(using option: CompressionOption) {
+
+        guard let pending, !isWorkingOnDrop else { return }
+
+        run(jobs(for: pending.files), working: "Compressing…") { jobs in
+            await FileCompressor.compress(jobs, using: option)
+        } done: { count in
+            option == .zip ? "Zipped to \(count) archive" : "Made \(count) smaller file\(count == 1 ? "" : "s")"
+        }
+    }
+
+    /// Right-click on a shelf file: convert it where it came from.
+    func convertShelfItem(_ item: ShelfItem, to target: ConversionTarget) {
+
+        run(jobs(for: [item]), working: "Converting…") { jobs in
+            await FileConverter.convert(jobs, to: target)
+        } done: { _ in
+            "Converted to \(target.title)"
+        }
+    }
+
+    func compressShelfItem(_ item: ShelfItem, using option: CompressionOption) {
+
+        run(jobs(for: [item]), working: "Compressing…") { jobs in
+            await FileCompressor.compress(jobs, using: option)
+        } done: { _ in
+            option == .zip ? "Zipped" : "Made a smaller file"
+        }
+    }
+
+    func airDropShelfItem(_ item: ShelfItem) {
+        presentAirDropPicker?([item.url])
+    }
+
     func convertShelf(to target: ConversionTarget) {
 
-        guard !isConverting, !shelfItems.isEmpty else { return }
+        guard !shelfItems.isEmpty else { return }
 
+        run(jobs(for: shelfItems), working: "Converting…") { jobs in
+            await FileConverter.convert(jobs, to: target)
+        } done: { count in
+            "Converted \(count) file\(count == 1 ? "" : "s") to \(target.title)"
+        }
+    }
+
+    private func run(
+        _ jobs: [(source: URL, name: String, home: URL)],
+        working: String,
+        operation: @escaping ([(source: URL, name: String, home: URL)]) async -> [URL],
+        done: @escaping (Int) -> String
+    ) {
+
+        guard !isWorkingOnDrop else { return }
+
+        isWorkingOnDrop = true
         isConverting = true
-
-        let urls = shelfItems.map(\.url)
+        workMessage = working
+        resultURLs = []
+        publishActive()
 
         Task { [weak self] in
 
-            let converted = await FileConverter.convert(urls, to: target)
+            let results = await operation(jobs)
 
             guard let self else { return }
 
+            self.isWorkingOnDrop = false
             self.isConverting = false
+            self.resultURLs = results
+            self.workMessage = results.isEmpty ? "Couldn't do that with this file" : done(results.count)
 
-            guard !converted.isEmpty else { return }
+            if !results.isEmpty { Haptics.confirm() }
 
-            self.dropOnShelf(files: converted.map {
-                DroppedFile(
-                    url: $0,
-                    displayName: $0.lastPathComponent.split(separator: "-", maxSplits: 5, omittingEmptySubsequences: false).last.map(String.init) ?? $0.lastPathComponent,
-                    originalURL: $0
-                )
-            })
+            // The choice is made; leave the outcome up a moment.
+            self.pendingTimeout?.cancel()
+            self.pending = nil
 
-            Haptics.confirm()
+            self.publishActive()
+
+            let clear = DispatchWorkItem { [weak self] in
+                self?.workMessage = nil
+                self?.resultURLs = []
+                self?.publishActive()
+            }
+
+            self.resultClear?.cancel()
+            self.resultClear = clear
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: clear)
         }
+    }
+
+    func revealResults() {
+        NSWorkspace.shared.activateFileViewerSelecting(resultURLs)
     }
 
     func removeShelfItem(_ id: UUID) {
@@ -264,6 +468,16 @@ final class FileDropActivity: ObservableObject {
     /// mainly about `isShowingFreshReveal`; the drag flags are reset
     /// too regardless, defensively.
     func dismissExpandedState() {
+
+        // A click elsewhere closes the choose-a-format panel too (unless it's
+        // mid-job, which finishes on its own).
+        if !isWorkingOnDrop {
+            pendingTimeout?.cancel()
+            pending = nil
+            workMessage = nil
+            resultURLs = []
+        }
+
 
         dragRevealWorkItem?.cancel()
         dragRevealWorkItem = nil
@@ -317,7 +531,7 @@ final class FileDropActivity: ObservableObject {
 
     private func publishActive() {
 
-        let shouldBeActive = isDragHovering || !shelfItems.isEmpty
+        let shouldBeActive = isDragHovering || !shelfItems.isEmpty || pending != nil || workMessage != nil
 
         guard shouldBeActive != isActive else { return }
 
@@ -357,8 +571,48 @@ final class FileDropActivity: ObservableObject {
     /// button row shouldn't be visible at all until something's
     /// actually been dropped, at which point the island grows smoothly
     /// into the taller size to reveal it.
+    /// The drop panel (four zones) and the panel for choosing a format.
+    
+
+    /// The panel's height for what it's showing: the four windows, a choice
+    /// of formats (as tall as its rows), or an outcome.
+    private var zonesHeight: CGFloat {
+
+        let notch = DesignTokens.FileDropMetrics.notchKeepClearHeight
+
+        // header row (34) + gap (10), then the options in rows of 46.
+        func choice(count: Int, perRow: Int) -> CGFloat {
+            let rows = max(1, min(3, Int((Double(count) / Double(perRow)).rounded(.up))))
+            return 34 + 10 + CGFloat(rows) * 46 + CGFloat(rows - 1) * 8
+        }
+
+        let body: CGFloat
+
+        if let pending {
+            if isWorkingOnDrop {
+                body = 34 + 10 + 40
+            } else if pending.zone == .convert {
+                body = pendingTargets.isEmpty ? 34 + 10 + 88 : choice(count: pendingTargets.count, perRow: 4)
+            } else {
+                body = choice(count: pendingCompressions.count, perRow: 2)
+            }
+        } else if workMessage != nil {
+            body = 112
+        } else {
+            body = 84
+        }
+
+        return notch + 8 + body + 18
+    }
+
+    var showsZones: Bool {
+        (isDragHovering && AppSettings.fileDropMode == .zones) || pending != nil || workMessage != nil
+    }
+
     var expandedSize: CGSize {
-        shelfItems.isEmpty
+        if showsZones { return CGSize(width: 372, height: zonesHeight) }
+
+        return shelfItems.isEmpty
             ? CGSize(
                 width: DesignTokens.FileDropMetrics.expandedEmptyWidth,
                 height: DesignTokens.FileDropMetrics.expandedEmptyHeight

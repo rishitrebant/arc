@@ -264,6 +264,14 @@ final class LauncherActivity: ObservableObject {
         })
 
         observers.append(Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(
+                named: .islandLauncherCommand
+            ) {
+                self?.run(command: note.userInfo?["command"] as? String ?? "")
+            }
+        })
+
+        observers.append(Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(
                 named: .islandOpenNotes
             ) {
@@ -333,6 +341,37 @@ final class LauncherActivity: ObservableObject {
 
     /// Opens the launcher straight onto the clipboard page (or switches
     /// to it if the launcher is already up).
+    /// A keyboard shortcut asked for one of the launcher's tools.
+    private func run(command: String) {
+
+        switch command {
+        case "copyText": copyTextFromScreen()
+        case "screenshot": copyScreenshot()
+        case "pickColor": pickColor()
+        case "cleanKeys": cleanKeyboard()
+        default:
+            guard command.hasPrefix("page:") else { return }
+
+            guard AppSettings.launcherTrigger != .off else { return }
+
+            let target: Page?
+            switch command.dropFirst(5) {
+            case "calendar": target = .calendar
+            case "tools": target = .tools
+            case "camera": target = .camera
+            case "activity": target = .activity
+            case "teleprompter": target = .teleprompter
+            default: target = nil
+            }
+
+            guard let target else { return }
+
+            if !isActive { show() }
+
+            page = target
+        }
+    }
+
     private func showClipboard() {
 
         guard AppSettings.launcherTrigger != .off else { return }
@@ -647,7 +686,7 @@ final class LauncherActivity: ObservableObject {
             return CGSize(width: Metrics.width, height: Metrics.height)
 
         case .tools:
-            return CGSize(width: Metrics.cameraWidth, height: Metrics.toolsHeight)
+            return CGSize(width: Metrics.toolsWidth, height: Metrics.toolsHeight)
 
         case .teleprompter:
             return CGSize(width: Metrics.cameraWidth, height: Metrics.cameraHeight)

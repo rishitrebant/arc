@@ -83,12 +83,14 @@ final class SettingsWindowController {
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
 
-    case launcher, display, media, timers, devices, alerts, shelf, general, about
+    case customise, cards, launcher, display, media, timers, devices, alerts, shelf, shortcuts, general, about
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .customise: return "Customise"
+        case .cards: return "Cards"
         case .launcher: return "Launcher"
         case .display: return "Display"
         case .media: return "Media"
@@ -96,6 +98,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .devices: return "Devices"
         case .alerts: return "Alerts"
         case .shelf: return "Shelf"
+        case .shortcuts: return "Shortcuts"
         case .general: return "General"
         case .about: return "About"
         }
@@ -103,6 +106,8 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .customise: return "slider.horizontal.3"
+        case .cards: return "rectangle.stack.fill"
         case .launcher: return "rectangle.grid.2x2.fill"
         case .display: return "sun.max.fill"
         case .media: return "music.note"
@@ -110,6 +115,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .devices: return "airpodspro"
         case .alerts: return "bell.badge.fill"
         case .shelf: return "tray.and.arrow.down.fill"
+        case .shortcuts: return "command"
         case .general: return "gearshape.fill"
         case .about: return "info.circle.fill"
         }
@@ -117,6 +123,8 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
 
     var tint: Color {
         switch self {
+        case .customise: return Color(red: 0.95, green: 0.45, blue: 0.70)
+        case .cards: return Color(red: 0.40, green: 0.50, blue: 0.95)
         case .launcher: return Color(red: 0.35, green: 0.50, blue: 0.95)
         case .display: return Color(red: 0.20, green: 0.65, blue: 0.95)
         case .media: return Color(red: 0.95, green: 0.30, blue: 0.40)
@@ -124,6 +132,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .devices: return Color(red: 0.30, green: 0.78, blue: 0.45)
         case .alerts: return Color(red: 0.95, green: 0.40, blue: 0.35)
         case .shelf: return Color(red: 0.55, green: 0.40, blue: 0.90)
+        case .shortcuts: return Color(red: 0.30, green: 0.35, blue: 0.45)
         case .general: return Color(white: 0.55)
         case .about: return Color(white: 0.45)
         }
@@ -135,7 +144,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
 
 private struct SettingsRoot: View {
 
-    @State private var selection: SettingsSection = .launcher
+    @State private var selection: SettingsSection = .customise
     @State private var query = ""
 
     private var features: [SettingsSection] {
@@ -149,29 +158,35 @@ private struct SettingsRoot: View {
         HStack(spacing: 0) {
 
             sidebar
-                .frame(width: 210)
-                .background(.regularMaterial)
-
-            Divider()
+                .frame(width: 214)
+                .modifier(GlassPanel())
 
             VStack(spacing: 0) {
 
-                HStack(spacing: 10) {
+                // The header: a strip of glass the page scrolls under.
+                HStack(spacing: 12) {
                     Image(systemName: selection.symbol)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(selection.tint)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(LinearGradient(colors: [selection.tint.opacity(0.75), selection.tint], startPoint: .top, endPoint: .bottom))
+                        )
                     Text(selection.title)
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 22, weight: .bold))
                     Spacer()
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 22)
-                .padding(.bottom, 4)
+                .padding(.horizontal, 28)
+                .frame(height: 64)
+                .frame(maxWidth: .infinity)
+                .modifier(GlassPanel())
 
                 page
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var sidebar: some View {
@@ -270,6 +285,8 @@ private struct SettingsRoot: View {
     private var page: some View {
 
         switch selection {
+        case .customise: CustomiseSettingsTab()
+        case .cards: CardsSettingsTab()
         case .launcher: LauncherSettingsTab()
         case .display: DisplaySettingsTab()
         case .media: MediaSettingsTab()
@@ -277,8 +294,23 @@ private struct SettingsRoot: View {
         case .devices: DevicesSettingsTab()
         case .alerts: AlertsSettingsTab()
         case .shelf: ShelfSettingsTab()
+        case .shortcuts: ShortcutsSettingsTab()
         case .general: GeneralSettingsTab()
         case .about: AboutSettingsTab()
+        }
+    }
+}
+
+
+/// Liquid Glass on macOS 26 and later; a soft material before.
+private struct GlassPanel: ViewModifier {
+
+    func body(content: Content) -> some View {
+
+        if #available(macOS 26.0, *) {
+            content.background(.clear).glassEffect(.regular, in: Rectangle())
+        } else {
+            content.background(.regularMaterial)
         }
     }
 }

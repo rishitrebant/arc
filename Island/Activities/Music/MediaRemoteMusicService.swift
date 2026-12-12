@@ -231,6 +231,7 @@ final class MediaRemoteMusicService:
             true
 
         startAdapter()
+        startDirectDetection()
 
         progressTimer =
             Timer.scheduledTimer(
@@ -256,6 +257,8 @@ final class MediaRemoteMusicService:
 
         progressTimer =
             nil
+        directTimer?.invalidate()
+        directTimer = nil
 
         process?.terminate()
 
@@ -297,6 +300,133 @@ final class MediaRemoteMusicService:
     deinit {
 
         stop()
+    }
+
+    // MARK: - Direct detection (safety net)
+
+    /// MediaRemote only ever tells us about ONE "now playing" app. When
+    /// something else holds that slot — a browser tab, a call, a video
+    /// that's paused but not released — Music or Spotify can be playing
+    /// and never be reported. So, every few seconds, if Music or Spotify
+    /// is open and we aren't already showing it playing, ask it directly.
+    private var directTimer: Timer?
+    private var directCheckInFlight = false
+
+    private func startDirectDetection() {
+
+        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkPlayersDirectly() }
+        }
+
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        directTimer = timer
+    }
+
+    private func checkPlayersDirectly() {
+
+        guard isRunning, !directCheckInFlight else { return }
+
+        // Already showing a playing song from the adapter: nothing to find.
+        if let current = currentState, current.isPlaying, !isCompetingMedia { return }
+
+        // Only ask apps that are already open — asking a closed one would
+        // launch it.
+        let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+
+        let candidates: [MusicApp] = [.appleMusic, .spotify].filter { running.contains($0.bundleIdentifier) }
+
+        guard !candidates.isEmpty else { return }
+
+        directCheckInFlight = true
+
+        Task { @MainActor [weak self] in
+
+            defer { self?.directCheckInFlight = false }
+
+            for app in candidates {
+
+                guard let found = await Self.readPlayer(app) else { continue }
+
+                self?.adoptDirect(found, app: app)
+                return
+            }
+        }
+    }
+
+    private struct DirectReading {
+        let title: String
+        let artist: String
+        let duration: TimeInterval
+        let position: TimeInterval
+    }
+
+    /// What the app says it's playing right now, or nil if it isn't.
+    private static func readPlayer(_ app: MusicApp) async -> DirectReading? {
+
+        let name = app == .appleMusic ? "Music" : "Spotify"
+
+        // Spotify reports a track's length in milliseconds; Music in seconds.
+        let length = app == .spotify ? "(duration of current track) / 1000" : "duration of current track"
+
+        let script = """
+        tell application "\(name)"
+            if player state is playing then
+                return (name of current track) & "\u{1F}" & (artist of current track) & "\u{1F}" & (\(length)) & "\u{1F}" & (player position)
+            end if
+            return ""
+        end tell
+        """
+
+        guard case .success(let text) = await AppleScriptRunner.run(script), !text.isEmpty else { return nil }
+
+        let parts = text.components(separatedBy: "\u{1F}")
+
+        guard parts.count >= 4 else { return nil }
+
+        func number(_ text: String) -> TimeInterval {
+            TimeInterval(text.replacingOccurrences(of: ",", with: ".")) ?? 0
+        }
+
+        return DirectReading(
+            title: parts[0],
+            artist: parts[1],
+            duration: number(parts[2]),
+            position: number(parts[3])
+        )
+    }
+
+    /// Music is playing and the adapter never said so: show it.
+    private func adoptDirect(_ reading: DirectReading, app: MusicApp) {
+
+        // The adapter may have caught up while we were asking.
+        if let current = currentState, current.isPlaying, !isCompetingMedia { return }
+
+        debugLog("🛟 Direct detection: \(reading.title) (\(app.rawValue)) is playing.")
+
+        isCompetingMedia = false
+        restoreToken = nil
+
+        // Keep the artwork if it's the same song we already knew.
+        let artwork = lastSupportedState.flatMap { $0.title == reading.title ? $0.artwork : nil }
+
+        let state = MusicPlaybackState(
+            app: app,
+            title: reading.title,
+            artist: reading.artist,
+            artwork: artwork,
+            isPlaying: true,
+            elapsed: clampElapsed(reading.position, duration: reading.duration),
+            duration: reading.duration
+        )
+
+        lastSupportedState = state
+        currentState = state
+        baseElapsed = state.elapsed
+        baseTimestamp = .now
+        playbackRate = 1
+
+        stateSubject.send(state)
     }
 
     // MARK: - Start Adapter

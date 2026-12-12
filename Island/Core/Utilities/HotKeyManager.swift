@@ -52,38 +52,6 @@ extension Notification.Name {
 @MainActor
 final class HotKeyManager {
 
-    private struct Binding {
-        let keyCode: Int
-        var modifiers = HotKeyManager.modifiers
-        let action: @MainActor () -> Void
-    }
-
-    private static let modifiers = UInt32(controlKey | optionKey)
-
-    private static let bindings: [UInt32: Binding] = [
-        1: Binding(keyCode: kVK_Space) {
-            NotificationCenter.default.post(name: .islandToggleLauncher, object: nil)
-        },
-        2: Binding(keyCode: kVK_ANSI_T) {
-            TimerPreset.start(TimeInterval(AppSettings.lastTimerSeconds))
-        },
-        3: Binding(keyCode: kVK_ANSI_S) {
-            NotificationCenter.default.post(name: .islandToggleStopwatch, object: nil)
-        },
-        4: Binding(keyCode: kVK_ANSI_P) {
-            TimerPreset.startPomodoro(focus: 25 * 60, rest: 5 * 60)
-        },
-        5: Binding(keyCode: kVK_ANSI_V, modifiers: UInt32(optionKey)) {
-            NotificationCenter.default.post(name: .islandOpenClipboard, object: nil)
-        },
-        6: Binding(keyCode: kVK_ANSI_N) {
-            NotificationCenter.default.post(name: .islandOpenNotes, object: nil)
-        },
-        7: Binding(keyCode: kVK_ANSI_U) {
-            NotificationCenter.default.post(name: .islandTogglePinnedNote, object: nil)
-        }
-    ]
-
     private var hotKeyRefs: [EventHotKeyRef] = []
     private var handlerRef: EventHandlerRef?
     private var defaultsObserver: NSObjectProtocol?
@@ -95,11 +63,21 @@ final class HotKeyManager {
 
         installHandlerIfNeeded()
 
+        lastToggle = AppSettings.globalShortcutsEnabled
         syncRegistration()
 
         // Follow the Settings toggle live.
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncIfToggleChanged() }
+        }
+
+        // And edits made in Settings → Shortcuts.
+        NotificationCenter.default.addObserver(
+            forName: .islandShortcutsChanged,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -109,34 +87,45 @@ final class HotKeyManager {
 
     // MARK: - Registration
 
+    private var lastToggle: Bool?
+
+    /// Defaults change constantly; only the master toggle matters here.
+    private func syncIfToggleChanged() {
+
+        let now = AppSettings.globalShortcutsEnabled
+
+        guard now != lastToggle else { return }
+
+        lastToggle = now
+        syncRegistration()
+    }
+
     private func syncRegistration() {
 
-        let shouldBeRegistered = AppSettings.globalShortcutsEnabled
+        // Everything off first; then what's wanted, if anything.
+        hotKeyRefs.forEach { UnregisterEventHotKey($0) }
+        hotKeyRefs.removeAll()
 
-        if shouldBeRegistered, hotKeyRefs.isEmpty {
+        guard AppSettings.globalShortcutsEnabled, !ShortcutStore.shared.isRecording else { return }
 
-            for (id, binding) in Self.bindings {
+        for (index, action) in ShortcutAction.allCases.enumerated() {
 
-                var ref: EventHotKeyRef?
+            guard let combo = ShortcutStore.shared.combo(for: action) else { continue }
 
-                let status = RegisterEventHotKey(
-                    UInt32(binding.keyCode),
-                    binding.modifiers,
-                    EventHotKeyID(signature: Self.signature, id: id),
-                    GetApplicationEventTarget(),
-                    0,
-                    &ref
-                )
+            var ref: EventHotKeyRef?
 
-                if status == noErr, let ref {
-                    hotKeyRefs.append(ref)
-                }
+            let status = RegisterEventHotKey(
+                UInt32(combo.keyCode),
+                combo.modifiers,
+                EventHotKeyID(signature: Self.signature, id: UInt32(index + 1)),
+                GetApplicationEventTarget(),
+                0,
+                &ref
+            )
+
+            if status == noErr, let ref {
+                hotKeyRefs.append(ref)
             }
-
-        } else if !shouldBeRegistered, !hotKeyRefs.isEmpty {
-
-            hotKeyRefs.forEach { UnregisterEventHotKey($0) }
-            hotKeyRefs.removeAll()
         }
     }
 
@@ -171,7 +160,9 @@ final class HotKeyManager {
 
                 // Carbon delivers on the main thread.
                 MainActor.assumeIsolated {
-                    HotKeyManager.bindings[id]?.action()
+                    let actions = ShortcutAction.allCases
+                    let index = Int(id) - 1
+                    if actions.indices.contains(index) { actions[index].perform() }
                 }
 
                 return noErr

@@ -80,10 +80,11 @@ enum DesignTokens {
                 MusicMetrics.expandedWidth,
                 FileDropMetrics.expandedWithItemsWidth,
                 LauncherMetrics.clipboardWidth,
+                LauncherMetrics.toolsWidth,
                 LauncherMetrics.homeMaxWidth
             ),
             height: max(
-                MusicMetrics.expandedHeight,
+                MusicMetrics.expandedHeightMax,
                 FileDropMetrics.expandedWithItemsHeight,
                 LauncherMetrics.notesHeight,
                 LauncherMetrics.clipboardMaxHeight,
@@ -190,7 +191,9 @@ enum DesignTokens {
 
         // Expanded
         static let expandedWidth: CGFloat = 390
-        static let expandedHeight: CGFloat = 226 // 200 + a row for the volume
+        /// 200, plus a row for the volume slider unless it's switched off.
+        static var expandedHeight: CGFloat { CardOptions.isOn(.musicVolume) ? 226 : 200 }
+        static let expandedHeightMax: CGFloat = 226
 
         static let expandedEdgePadding: CGFloat = 22
         static let expandedTopPadding: CGFloat = 44
@@ -534,7 +537,7 @@ enum DesignTokens {
         static let expandedWidth: CGFloat = 360
         static let expandedHeight: CGFloat = 112
         /// Extra room under a running Pomodoro for its sound controls.
-        static let soundBarHeight: CGFloat = 30
+        static var soundBarHeight: CGFloat { CardOptions.isOn(.timerSoundBar) ? 30 : 0 }
         /// Notch keep-clear + bottom padding; each row of a multi-clock
         /// panel then adds `expandedRowHeightDual`.
         static let expandedHeaderHeight: CGFloat = 40
@@ -657,6 +660,8 @@ enum DesignTokens {
         static let clipboardMaxHeight: CGFloat = clipboardChrome + CGFloat(clipboardMaxRows) * clipboardRowHeight
 
         static let toolsHeight: CGFloat = 268
+        /// Wide enough for five tiles across with their names in full.
+        static let toolsWidth: CGFloat = 464
         static let cameraWidth: CGFloat = 420
         static let cameraHeight: CGFloat = 300
         static let activityWidth: CGFloat = 420

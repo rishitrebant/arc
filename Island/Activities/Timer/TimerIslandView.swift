@@ -11,6 +11,7 @@ import SwiftUI
 struct TimerIslandView: View {
 
     @ObservedObject var activity: TimerActivity
+    @ObservedObject private var cardOptions = CardOptions.shared
     let isExpanded: Bool
 
     private typealias Metrics = DesignTokens.TimerMetrics
@@ -131,7 +132,7 @@ struct TimerIslandView: View {
 
             // A running Pomodoro: its focus sound — pick it in one corner,
             // play or pause it in the other.
-            if slots.contains(where: { $0.kind == .pomodoro }) {
+            if slots.contains(where: { $0.kind == .pomodoro }), cardOptions.on(.timerSoundBar) {
                 PomodoroSoundBar()
                     .padding(.horizontal, Metrics.expandedEdgePadding)
                     .frame(height: Metrics.soundBarHeight)
@@ -233,7 +234,7 @@ private struct TimerRow: View {
                 } else {
 
                     // A break can be skipped — straight back to focus.
-                    if slot.kind == .pomodoro, slot.stage == .rest {
+                    if slot.kind == .pomodoro, slot.stage == .rest, CardOptions.isOn(.timerSkipBreak) {
                         controlButton(
                             symbol: "forward.end.fill",
                             label: "Skip break",

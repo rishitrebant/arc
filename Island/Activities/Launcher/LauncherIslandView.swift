@@ -63,6 +63,13 @@ struct LauncherIslandView: View {
     @StateObject private var camera = CameraController()
     @StateObject private var stats = SystemStats()
     @ObservedObject private var keepAwake = KeepAwake.shared
+    @ObservedObject private var layout = LauncherLayout.shared
+    @AppStorage(AppSettings.Key.launcherStyle)
+    private var launcherStyleRaw = AppSettings.Default.launcherStyle
+
+    private var launcherStyle: LauncherStyle {
+        LauncherStyle(rawValue: launcherStyleRaw) ?? .classic
+    }
     @State private var showNoteHistory = false
     @FocusState private var noteFocused: Bool
     @ObservedObject private var notes = NoteStore.shared
@@ -173,20 +180,10 @@ struct LauncherIslandView: View {
 
         HStack(spacing: Metrics.tileSpacing) {
 
-            tile(symbol: "clock.fill", title: "Clock", tint: DesignTokens.Color.timerAccent) {
-                activity.page = .clock
-            }
-
-            tile(symbol: "brain.head.profile", title: "Pomodoro", tint: DesignTokens.Color.pomodoroAccent) {
-                activity.page = .pomodoro
-            }
-
-            tile(symbol: "doc.on.clipboard.fill", title: "Clipboard", tint: DesignTokens.Color.capsLockAccent) {
-                activity.page = .clipboard
-            }
-
-            tile(symbol: "note.text", title: "Notes", tint: NoteActivity.accent) {
-                activity.page = .notes
+            ForEach(layout.home) { item in
+                tile(symbol: item.symbol, title: item.title, tint: item.tint) {
+                    open(item)
+                }
             }
 
             tile(symbol: "square.grid.2x2.fill", title: "Tools", tint: Color(red: 0.69, green: 0.32, blue: 0.87)) {
@@ -462,26 +459,156 @@ struct LauncherIslandView: View {
         action: @escaping () -> Void
     ) -> some View {
 
+        launcherButton(
+            symbol: symbol,
+            title: title,
+            tint: tint,
+            status: nil,
+            isOn: false,
+            glyph: 34,
+            action: action
+        )
+        .frame(height: Metrics.tileHeight)
+    }
+
+    /// One launcher button, drawn in the chosen style. The same three looks
+    /// serve the home row and the Tools menu, so they always match.
+    private func launcherButton(
+        symbol: String,
+        title: String,
+        tint: Color,
+        status: String?,
+        isOn: Bool,
+        glyph: CGFloat,
+        action: @escaping () -> Void
+    ) -> some View {
+
         Button(action: action) {
 
-            VStack(spacing: 6) {
+            switch launcherStyle {
 
-                Image(systemName: symbol)
-                    .font(.system(size: Metrics.tileGlyphSize, weight: .medium))
-                    .foregroundStyle(tint)
+            case .classic:
+                // The original: on the home row just the icon over its name;
+                // in Tools a round badge too. Flat, soft, quiet.
+                VStack(spacing: glyph > 36 ? 6 : 5) {
 
-                Text(title)
-                    .font(Metrics.tileFont)
-                    .foregroundStyle(DesignTokens.Color.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    if glyph > 36 {
+                        Image(systemName: symbol)
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(isOn ? Color.black : tint)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(isOn ? tint : tint.opacity(0.16)))
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.system(size: Metrics.tileGlyphSize, weight: .medium))
+                            .foregroundStyle(tint)
+                            // One height for every icon, so the names line up.
+                            .frame(height: 24)
+                    }
+
+                    label(title, status: status, reserveLines: glyph > 36)
+                }
+                .padding(.horizontal, glyph > 36 ? 3 : Metrics.tilePadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous)
+                        .fill(DesignTokens.Color.deviceIconBackground)
+                )
+
+            case .tiles:
+                // Classic's layout — the icon over its name — on Liquid Glass.
+                VStack(spacing: glyph > 36 ? 6 : 5) {
+
+                    Image(systemName: symbol)
+                        .font(.system(size: glyph > 36 ? 22 : Metrics.tileGlyphSize, weight: .medium))
+                        .foregroundStyle(tint)
+                        .frame(height: glyph > 36 ? 32 : 24)
+
+                    label(title, status: status, reserveLines: glyph > 36)
+                }
+                .padding(.horizontal, glyph > 36 ? 3 : Metrics.tilePadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .glassButtonSurface(
+                    RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous),
+                    tint: isOn ? tint.opacity(0.45) : nil
+                )
+
+            case .icons:
+                VStack(spacing: 5) {
+
+                    Image(systemName: symbol)
+                        .font(.system(size: glyph * 0.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: glyph, height: glyph)
+                        .background(
+                            RoundedRectangle(cornerRadius: glyph * 0.28, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [tint.opacity(isOn ? 1 : 0.78), tint.opacity(isOn ? 0.85 : 0.6)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: glyph * 0.28, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6)
+                                )
+                        )
+
+                    label(title, status: status, reserveLines: glyph > 36)
+                }
+                .padding(.horizontal, 2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            case .minimal:
+                VStack(spacing: 4) {
+
+                    Image(systemName: symbol)
+                        .font(.system(size: glyph * 0.46, weight: .medium))
+                        .foregroundStyle(isOn ? Color.black : tint)
+                        .frame(width: glyph + 8, height: glyph + 8)
+                        .background(Circle().fill(isOn ? tint : Color.clear))
+                        .glassButtonSurface(Circle())
+
+                    if let status {
+                        Text(status)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(DesignTokens.Color.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .help(title)
             }
-            .padding(.horizontal, Metrics.tilePadding)
-            .frame(maxWidth: .infinity)
-            .frame(height: Metrics.tileHeight)
-            .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
         }
         .buttonStyle(LauncherPressStyle())
+        .modifier(LauncherHoverLift())
+        .accessibilityLabel(title)
+    }
+
+    /// The name under a button — one size for every button, never shrunk,
+    /// with an optional live status line.
+    private func label(_ title: String, status: String?, reserveLines: Bool = false) -> some View {
+
+        VStack(spacing: 1) {
+
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(DesignTokens.Color.primaryText)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                // In the Tools grid every name gets room for two lines, so
+                // the icons all sit on one line.
+                .frame(height: reserveLines ? 28 : nil, alignment: .top)
+
+            if let status {
+                Text(status)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(DesignTokens.Color.secondaryText)
+                    .lineLimit(1)
+            }
+        }
     }
 
     // MARK: - Clock
@@ -1050,101 +1177,83 @@ struct LauncherIslandView: View {
     /// Launcher); the grid stays even either way.
     private var toolTiles: [[AnyView]] {
 
-        var tiles: [AnyView] = [
+        let items = layout.tools.filter { $0 != .colorPicker || AppSettings.colorPickerEnabled }
 
-            AnyView(toolTile(symbol: "camera.fill", title: "Camera", subtitle: "Mirror", tint: Color(red: 0.35, green: 0.78, blue: 0.98)) {
-                activity.page = .camera
-            }),
+        let tiles: [AnyView] = items.map { item in
 
-            AnyView(toolTile(symbol: "text.viewfinder", title: "Copy Text", subtitle: activity.captureNote ?? "From the screen", tint: Color(red: 0.04, green: 0.52, blue: 1)) {
-                activity.copyTextFromScreen()
-            }),
-
-            AnyView(toolTile(symbol: "calendar", title: "Calendar", subtitle: "Week & month", tint: DesignTokens.Color.calendarAccent) {
-                activity.page = .calendar
-            }),
-
-            AnyView(toolTile(symbol: "camera.viewfinder", title: "Screenshot", subtitle: "To clipboard", tint: Color(red: 0.19, green: 0.82, blue: 0.35)) {
-                activity.copyScreenshot()
-            }),
-
-            AnyView(toolTile(symbol: "waveform.path.ecg", title: "Activity", subtitle: "System", tint: DesignTokens.Color.chargingAccent) {
-                activity.page = .activity
-            }),
-
-            AnyView(toolTile(symbol: "text.alignleft", title: "Teleprompter", subtitle: "Scrolling script", tint: Color(red: 1, green: 0.62, blue: 0.04)) {
-                activity.page = .teleprompter
-            }),
-
-            AnyView(toolTile(symbol: "keyboard", title: "Clean Keys", subtitle: "Locks 90 s", tint: Color(red: 0.69, green: 0.32, blue: 0.87)) {
-                activity.cleanKeyboard()
-            }),
-
-            AnyView(toolTile(
-                symbol: "cup.and.saucer.fill",
-                title: "Keep Awake",
-                subtitle: keepAwake.isOn ? "On" : "Off",
-                tint: Color(red: 1, green: 0.62, blue: 0.04),
-                isOn: keepAwake.isOn
-            ) {
-                withAnimation(.smooth(duration: 0.25)) { keepAwake.toggle() }
-            })
-        ]
-
-        if AppSettings.colorPickerEnabled {
-            tiles.insert(
-                AnyView(toolTile(symbol: "eyedropper", title: "Color Picker", subtitle: activity.pickedColorHex.map { "Copied \($0)" } ?? "From the screen", tint: Color(red: 1, green: 0.27, blue: 0.4)) {
-                    activity.pickColor()
-                }),
-                at: 3
+            AnyView(
+                toolTile(
+                    symbol: item.symbol,
+                    title: item.gridTitle,
+                    subtitle: subtitle(for: item),
+                    tint: item.tint,
+                    isOn: item == .keepAwake && keepAwake.isOn
+                ) {
+                    open(item)
+                }
             )
         }
 
-        // Two rows; a ninth tile makes them 5 wide.
-        let columns = (tiles.count + 1) / 2
+        guard !tiles.isEmpty else { return [] }
 
-        return [Array(tiles.prefix(columns)), Array(tiles.dropFirst(columns))]
+        // Four across while it fits in two rows — bigger, easier targets —
+        // five across for a fuller menu.
+        let columns = tiles.count <= 8 ? 4 : 5
+
+        return stride(from: 0, to: tiles.count, by: columns).map {
+            Array(tiles[$0..<min($0 + columns, tiles.count)])
+        }
+    }
+
+    /// A live status under a tool's name — only where there is one.
+    private func subtitle(for item: LauncherItem) -> String? {
+        switch item {
+        case .copyText: return activity.captureNote
+        case .colorPicker: return activity.pickedColorHex.map { "Copied \($0)" }
+        case .keepAwake: return keepAwake.isOn ? "On" : nil
+        default: return nil
+        }
+    }
+
+    /// What tapping an item does, wherever it sits.
+    private func open(_ item: LauncherItem) {
+
+        switch item {
+        case .clock: activity.page = .clock
+        case .pomodoro: activity.page = .pomodoro
+        case .clipboard: activity.page = .clipboard
+        case .notes: activity.page = .notes
+        case .library: activity.page = .library
+        case .camera: activity.page = .camera
+        case .calendar: activity.page = .calendar
+        case .activity: activity.page = .activity
+        case .teleprompter: activity.page = .teleprompter
+        case .copyText: activity.copyTextFromScreen()
+        case .colorPicker: activity.pickColor()
+        case .screenshot: activity.copyScreenshot()
+        case .cleanKeys: activity.cleanKeyboard()
+        case .keepAwake: withAnimation(.smooth(duration: 0.25)) { keepAwake.toggle() }
+        }
     }
 
     private func toolTile(
         symbol: String,
         title: String,
-        subtitle: String,
+        subtitle: String?,
         tint: Color,
         isOn: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
 
-        Button(action: action) {
-
-            VStack(spacing: 6) {
-
-                Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(isOn ? Color.black : tint)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(isOn ? tint : tint.opacity(0.16)))
-
-                VStack(spacing: 1) {
-
-                    Text(title)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(DesignTokens.Color.primaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-
-                    Text(subtitle)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(DesignTokens.Color.secondaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-            .padding(.horizontal, Metrics.tilePadding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .glassButtonSurface(RoundedRectangle(cornerRadius: Metrics.tileCornerRadius, style: .continuous))
-        }
-        .buttonStyle(LauncherPressStyle())
+        launcherButton(
+            symbol: symbol,
+            title: title,
+            tint: tint,
+            status: subtitle,
+            isOn: isOn,
+            glyph: 38,
+            action: action
+        )
     }
 
     // MARK: - Camera
@@ -2337,5 +2446,20 @@ private struct LibraryRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+
+/// A button rises a touch under the pointer: it feels live before you click.
+private struct LauncherHoverLift: ViewModifier {
+
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(hovering ? 1.035 : 1)
+            .brightness(hovering ? 0.05 : 0)
+            .animation(.spring(duration: 0.22, bounce: 0.25), value: hovering)
+            .onHover { hovering = $0 }
     }
 }

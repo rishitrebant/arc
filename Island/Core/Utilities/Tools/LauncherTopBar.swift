@@ -7,7 +7,9 @@ struct LauncherTopBar: View {
 
     @ObservedObject var activity: LauncherActivity
 
+    @ObservedObject private var layout = LauncherLayout.shared
     @StateObject private var volume = SystemVolumeControl()
+    @StateObject private var brightness = BrightnessControl()
     @ObservedObject private var bluetooth: BluetoothActivity
 
     @AppStorage(AppSettings.Key.showBatteryRings)
@@ -28,11 +30,11 @@ struct LauncherTopBar: View {
 
         HStack(spacing: 0) {
 
-            // Left of the notch: the volume.
-            HStack(spacing: 0) {
+            // Left of the notch.
+            HStack(spacing: 8) {
 
-                if volume.isAvailable {
-                    VolumeSlider(volume: volume)
+                ForEach(layout.topLeft) { item in
+                    view(for: item, side: .left)
                 }
 
                 Spacer(minLength: 0)
@@ -41,28 +43,52 @@ struct LauncherTopBar: View {
 
             Spacer(minLength: DesignTokens.FileDropMetrics.notchWidth)
 
-            // Right of the notch, outward: the water ring, the connected
-            // devices, and this Mac last, in the far corner.
+            // Right of the notch, outward: whatever you put there; the
+            // batteries sit in the far corner.
             HStack(spacing: 6) {
 
-                if let water = activity.water {
-                    WaterCountdown(water: water)
-                        .padding(.leading, 4)
-                }
-
-                Spacer(minLength: 0)
-
-                if showBatteryRings {
-                    ForEach(orderedRings) { item in
-                        BatteryDot(item: item)
-                    }
+                ForEach(layout.topRight) { item in
+                    view(for: item, side: .right)
                 }
             }
             .frame(width: 100)
         }
         .padding(.horizontal, DesignTokens.LauncherMetrics.edgePadding)
         .frame(height: DesignTokens.FileDropMetrics.notchKeepClearHeight)
-        .onAppear { volume.refresh() }
+        .onAppear {
+            volume.refresh()
+            brightness.refresh()
+        }
+    }
+}
+
+extension LauncherTopBar {
+
+    @ViewBuilder
+    fileprivate func view(for item: TopBarItem, side: LauncherLayout.Side) -> some View {
+
+        switch item {
+
+        case .volume:
+            if volume.isAvailable { VolumeSlider(volume: volume) }
+
+        case .brightness:
+            if brightness.isAvailable { BrightnessSlider(brightness: brightness) }
+
+        case .water:
+            if let water = activity.water {
+                WaterCountdown(water: water).padding(.leading, 4)
+            }
+
+        case .batteries:
+            if side == .right { Spacer(minLength: 0) }
+
+            if showBatteryRings {
+                ForEach(orderedRings) { item in
+                    BatteryDot(item: item)
+                }
+            }
+        }
     }
 }
 
@@ -111,6 +137,46 @@ private struct VolumeSlider: View {
             .accessibilityValue("\(Int(volume.level * 100)) percent")
         }
         .animation(.easeOut(duration: 0.1), value: volume.level)
+    }
+}
+
+/// A sun and a thin level bar you can drag.
+private struct BrightnessSlider: View {
+
+    @ObservedObject var brightness: BrightnessControl
+
+    private let width: CGFloat = 62
+
+    var body: some View {
+
+        HStack(spacing: 8) {
+
+            Image(systemName: brightness.level < 0.4 ? "sun.min.fill" : "sun.max.fill")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(DesignTokens.Color.secondaryText)
+                .frame(width: 16)
+
+            ZStack(alignment: .leading) {
+
+                Capsule().fill(Color.white.opacity(0.18))
+
+                Capsule()
+                    .fill(Color.white.opacity(0.85))
+                    .frame(width: max(4, width * brightness.level))
+            }
+            .frame(width: width, height: 4)
+            .frame(height: 22)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        brightness.setLevel(value.location.x / width)
+                    }
+            )
+            .accessibilityLabel("Brightness")
+            .accessibilityValue("\(Int(brightness.level * 100)) percent")
+        }
+        .animation(.easeOut(duration: 0.1), value: brightness.level)
     }
 }
 

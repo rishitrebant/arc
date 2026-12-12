@@ -173,7 +173,7 @@ struct BluetoothIslandView: View {
     @ViewBuilder
     private var trailing: some View {
 
-        if isConnected, isExpanded {
+        if isConnected, isExpanded, CardOptions.isOn(.bluetoothDisconnect) {
 
             Button {
                 activity.disconnectDevice()

@@ -130,7 +130,7 @@ struct CalendarIslandView: View {
 
                 Spacer(minLength: 0)
 
-                actionButton
+                if CardOptions.isOn(.calendarJoin) { actionButton }
             }
             .padding(.horizontal, Expanded.edgePadding)
             .frame(maxHeight: .infinity)

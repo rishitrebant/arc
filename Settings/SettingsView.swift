@@ -30,7 +30,8 @@ private struct SettingLabel: View {
     }
 }
 
-/// A toggle with a title and an explanation.
+/// A toggle with a title and an explanation: text on the left, the switch
+/// on the right.
 private struct SettingToggle: View {
 
     let title: String
@@ -38,8 +39,17 @@ private struct SettingToggle: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(isOn: $isOn) {
+
+        HStack(alignment: .center, spacing: 14) {
+
             SettingLabel(title: title, detail: detail)
+
+            Spacer(minLength: 12)
+
+            Toggle("", isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .tint(Color(red: 0.30, green: 0.85, blue: 0.45))
         }
     }
 }
@@ -115,15 +125,121 @@ private struct CenteredSlider: View {
     }
 }
 
-/// The page every tab sits on.
+/// The page every tab sits on: a scroll of cards.
 private struct SettingsPage<Content: View>: View {
 
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form { content }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                content
+            }
+            .padding(.horizontal, 26)
+            .padding(.top, 8)
+            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// A setting with a choice: the explanation on the left, the pop-up menu on
+/// the right at its natural size. Stands in for SwiftUI's `Picker` in this
+/// file.
+private struct Picker<SelectionValue: Hashable, Content: View, Label: View>: View {
+
+    @Binding var selection: SelectionValue
+    let content: Content
+    let label: Label
+
+    init(
+        selection: Binding<SelectionValue>,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder label: () -> Label
+    ) {
+        self._selection = selection
+        self.content = content()
+        self.label = label()
+    }
+
+    var body: some View {
+
+        HStack(alignment: .center, spacing: 14) {
+
+            label
+
+            Spacer(minLength: 12)
+
+            SwiftUI.Picker(selection: $selection) {
+                content
+            } label: {
+                EmptyView()
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+        }
+    }
+}
+
+extension Picker where Label == Text {
+
+    init(_ title: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+        self.init(selection: selection, content: content, label: { Text(title) })
+    }
+}
+
+/// A titled card of settings. This stands in for SwiftUI's `Section` in this
+/// file, so every tab's sections become cards without being rewritten.
+private struct Section<Content: View, Header: View>: View {
+
+    let header: Header
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.header = header()
+        self.content = content()
+    }
+
+    var body: some View {
+
+        VStack(alignment: .leading, spacing: 9) {
+
+            header
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 6)
+
+            VStack(alignment: .leading, spacing: 18) {
+                content
+            }
+            .pickerStyle(.menu)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.8)
+            )
+        }
+    }
+}
+
+extension Section where Header == Text {
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) })
+    }
+}
+
+extension Section where Header == EmptyView {
+
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() })
     }
 }
 
@@ -187,7 +303,7 @@ struct GeneralSettingsTab: View {
 
                 SettingToggle(
                     title: "Global keyboard shortcuts",
-                    detail: "⌃⌥Space opens the launcher  ·  ⌃⌥T starts your last timer  ·  ⌃⌥S starts or stops the stopwatch  ·  ⌃⌥P starts a pomodoro  ·  ⌥V opens the clipboard  ·  ⌃⌥N writes a note  ·  ⌃⌥U pins or unpins one.",
+                    detail: "Turns every keyboard shortcut on or off. Choose which keys do what in Shortcuts.",
                     isOn: $shortcuts
                 )
             }
@@ -971,6 +1087,8 @@ struct ShelfSettingsTab: View {
     private var seconds = AppSettings.Default.shelfDurationSeconds
     @AppStorage(AppSettings.Key.keepClipboardHistory)
     private var clipboardHistory = AppSettings.Default.keepClipboardHistory
+    @AppStorage(AppSettings.Key.fileDropMode)
+    private var dropMode = AppSettings.Default.fileDropMode
 
     private let options: [(String, Double)] = [
         ("30 seconds", 30), ("1 minute", 60), ("2 minutes", 120),
@@ -979,6 +1097,22 @@ struct ShelfSettingsTab: View {
 
     var body: some View {
         SettingsPage {
+
+            Section("Dragging files to the notch") {
+
+                Picker(selection: $dropMode) {
+                    ForEach(FileDropMode.allCases, id: \.rawValue) { mode in
+                        Text(mode.title).tag(mode.rawValue)
+                    }
+                } label: {
+                    SettingLabel(
+                        title: "When I drag a file to the notch",
+                        detail: "Convert changes its format, AirDrop sends it, Shelf keeps it for a while, and Compress zips it or makes it smaller — all on this Mac. Right-click a file on the shelf for the same choices."
+                    )
+                }
+
+                DropPreview()
+            }
 
             Section("File shelf") {
 
@@ -1086,5 +1220,321 @@ struct AboutSettingsTab: View {
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+
+// MARK: - Shortcuts
+
+struct ShortcutsSettingsTab: View {
+
+    @ObservedObject private var store = ShortcutStore.shared
+
+    var body: some View {
+        SettingsPage {
+
+            Section {
+
+                ForEach(ShortcutAction.allCases) { action in
+                    ShortcutRow(action: action)
+                }
+
+            } header: {
+                Text("Click a shortcut, then press the keys you want. Esc cancels; Delete turns it off.")
+                    .textCase(nil)
+            }
+
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset All to Defaults") { store.resetAll() }
+                }
+            }
+        }
+    }
+}
+
+private struct ShortcutRow: View {
+
+    let action: ShortcutAction
+
+    @ObservedObject private var store = ShortcutStore.shared
+
+    @State private var isRecording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+
+        HStack(spacing: 10) {
+
+            Image(systemName: action.symbol)
+                .frame(width: 20)
+                .foregroundStyle(.secondary)
+
+            Text(action.title)
+
+            Spacer()
+
+            if store.isCustomised(action) && !isRecording {
+                Button {
+                    store.reset(action)
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .buttonStyle(.borderless)
+                .help("Back to the default")
+            }
+
+            Button {
+                isRecording ? stopRecording() : startRecording()
+            } label: {
+                Text(label)
+                    .monospacedDigit()
+                    .frame(minWidth: 96)
+            }
+            .buttonStyle(.bordered)
+            .tint(isRecording ? .accentColor : nil)
+        }
+        .onDisappear { stopRecording() }
+    }
+
+    private var label: String {
+
+        if isRecording { return "Press keys…" }
+
+        return store.combo(for: action)?.display ?? "Not set"
+    }
+
+    private func startRecording() {
+
+        store.isRecording = true
+        isRecording = true
+
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+
+            switch Int(event.keyCode) {
+
+            case 53:                       // Esc
+                stopRecording()
+
+            case 51, 117:                  // Delete
+                store.set(nil, for: action)
+                stopRecording()
+
+            default:
+                if let combo = KeyCombo.from(event) {
+                    store.set(combo, for: action)
+                    stopRecording()
+                } else {
+                    NSSound.beep()
+                }
+            }
+
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+
+        if let monitor { NSEvent.removeMonitor(monitor) }
+
+        monitor = nil
+        isRecording = false
+        store.isRecording = false
+    }
+}
+
+
+// MARK: - Customise
+
+/// Arrange the launcher: drag a feature between the home row, the Tools
+/// menu and "Not shown".
+struct CustomiseSettingsTab: View {
+
+    @ObservedObject private var layout = LauncherLayout.shared
+
+    var body: some View {
+        SettingsPage {
+
+            Section("Style") {
+                LauncherStylePicker()
+            }
+
+            Section {
+                CustomiseCanvas()
+            } header: {
+                Text("Layout — drag anything where you want it. Drop on the left half of another to go before it, the right half to go after.")
+            }
+
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset Layout") { layout.reset() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Drop preview
+
+/// What dragging a file to the notch looks like, in the two steps.
+private struct DropPreview: View {
+
+    var body: some View {
+
+        HStack(alignment: .top, spacing: 14) {
+
+            step(number: "1", title: "Drag a file to the notch") {
+                HStack(spacing: 4) {
+                    zone("arrow.triangle.2.circlepath", "Convert", Color(red: 1, green: 0.62, blue: 0.04))
+                    zone("airplayaudio", "AirDrop", DesignTokens.Color.airDropAccent)
+                    zone("tray.and.arrow.down.fill", "Shelf", Color(red: 0.55, green: 0.40, blue: 0.90))
+                    zone("arrow.down.right.and.arrow.up.left", "Compress", Color(red: 0.19, green: 0.82, blue: 0.35))
+                }
+            }
+
+            Image(systemName: "arrow.right")
+                .foregroundStyle(.secondary)
+                .padding(.top, 52)
+
+            step(number: "2", title: "Choose what it becomes") {
+                VStack(alignment: .leading, spacing: 6) {
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.richtext")
+                            .foregroundStyle(.white)
+                        Text("report.pdf")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text("PDF")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+
+                    HStack(spacing: 4) {
+                        ForEach(["PNG", "JPEG", "Text", "PowerPoint"], id: \.self) { title in
+                            Text(title)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 26)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.16)))
+                        }
+                    }
+                }
+                .padding(.horizontal, 2)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+    }
+
+    private func step<Content: View>(number: String, title: String, @ViewBuilder content: () -> Content) -> some View {
+
+        VStack(alignment: .leading, spacing: 8) {
+
+            // The notch, with the panel hanging from it.
+            VStack(spacing: 0) {
+
+                Capsule()
+                    .fill(Color.black)
+                    .frame(width: 44, height: 7)
+
+                content()
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16, style: .continuous)
+                            .fill(Color.black)
+                    )
+            }
+            .frame(height: 96, alignment: .top)
+
+            HStack(spacing: 6) {
+                Text(number)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 16, height: 16)
+                    .background(Circle().fill(Color.accentColor))
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func zone(_ symbol: String, _ title: String, _ tint: Color) -> some View {
+
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint))
+            Text(title)
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.14)))
+    }
+}
+
+
+// MARK: - Cards
+
+/// Which buttons and info each open card shows.
+struct CardsSettingsTab: View {
+
+    @ObservedObject private var options = CardOptions.shared
+
+    var body: some View {
+        SettingsPage {
+
+            ForEach(CardElement.Card.allCases) { card in
+
+                Section {
+
+                    ForEach(CardElement.allCases.filter { $0.card == card }) { element in
+
+                        HStack(alignment: .center, spacing: 12) {
+
+                            Image(systemName: element.symbol)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 26, height: 26)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(card.tint)
+                                )
+
+                            SettingLabel(title: element.title, detail: element.detail)
+
+                            Spacer(minLength: 12)
+
+                            Toggle("", isOn: Binding(
+                                get: { options.on(element) },
+                                set: { options.set(element, on: $0) }
+                            ))
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .tint(Color(red: 0.30, green: 0.85, blue: 0.45))
+                        }
+                    }
+
+                } header: {
+                    Label(card.rawValue, systemImage: card.symbol)
+                }
+            }
+
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Show Everything Again") { options.resetAll() }
+                }
+            }
+        }
     }
 }
