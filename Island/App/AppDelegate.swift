@@ -526,6 +526,14 @@ final class AppDelegate:
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(0) }
     }
 
+    /// arc://activate?key=… from the purchase page.
+    func application(_ application: NSApplication, open urls: [URL]) {
+
+        for url in urls { LicenseManager.shared.handle(url: url) }
+
+        SettingsWindowController.shared.show()
+    }
+
     /// Clicking the Dock icon (or relaunching from Finder/Spotlight)
     /// opens Settings.
     func applicationShouldHandleReopen(

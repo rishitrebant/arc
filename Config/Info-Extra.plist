@@ -8,6 +8,18 @@
     <!-- Sparkle: public half of the key from `generate_keys`. -->
     <key>SUPublicEDKey</key>
     <string>QWNC5OqyUdlk/1DFZ4BlFtrX3PcctJPhbhOt+m0DOmI=</string>
+    <!-- arc://activate?key=… from the purchase page signs this Mac in. -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.island.app.license</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>arc</string>
+            </array>
+        </dict>
+    </array>
     <key>NSAppleMusicUsageDescription</key>
     <string>ARC shows your Apple Music playlists, favourites and recent songs in the launcher, and plays them in Music.</string>
     <key>NSCameraUsageDescription</key>

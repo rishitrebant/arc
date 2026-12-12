@@ -17,3 +17,7 @@ xcuserdata/
 
 # Release artifacts
 dist/
+server/secrets/
+server/.dev.vars
+server/node_modules/
+server/.wrangler/

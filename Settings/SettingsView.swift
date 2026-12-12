@@ -1139,6 +1139,7 @@ struct AboutSettingsTab: View {
         UpdateController.shared.automaticallyChecksForUpdates
 
     @ObservedObject private var updates = UpdateController.shared
+    @State private var showReport = false
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -1211,8 +1212,64 @@ struct AboutSettingsTab: View {
                 .onChange(of: checksAutomatically) { _, newValue in
                     UpdateController.shared.automaticallyChecksForUpdates = newValue
                 }
+
+            LicenseBox()
+                .padding(.top, 12)
+
+            Button("Report a Problem…") { showReport = true }
+                .buttonStyle(.link)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showReport) { BugReportSheet() }
+    }
+}
+
+/// Trial status, and where you enter the key from your purchase.
+struct LicenseBox: View {
+
+    @ObservedObject private var license = LicenseManager.shared
+    @State private var key = ""
+
+    private var summary: String {
+        switch license.status {
+        case .trial(let days): return "Free trial: \(days) day\(days == 1 ? "" : "s") left"
+        case .trialEnded: return "Your free trial has ended"
+        case .licensed(let plan, let renews):
+            if let renews { return "Licensed (\(plan)) · until \(renews.formatted(date: .abbreviated, time: .omitted))" }
+            return "Licensed (\(plan))"
+        case .lapsed: return "Your licence needs renewing"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+
+            Text(summary).font(.callout.weight(.medium))
+
+            if case .licensed = license.status {
+
+                Button("Sign Out This Mac") { Task { await license.deactivate() } }
+                    .disabled(license.isBusy)
+
+            } else {
+
+                HStack {
+                    TextField("Licence key", text: $key)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                    Button("Activate") { Task { await license.activate(key: key) } }
+                        .disabled(license.isBusy || key.isEmpty)
+                }
+
+                Button("Buy ARC…") { NSWorkspace.shared.open(LicenseConfig.buyURL) }
+                    .buttonStyle(.link)
+            }
+
+            if let message = license.message {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

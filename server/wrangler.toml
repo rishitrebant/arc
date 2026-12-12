@@ -1,0 +1,18 @@
+name = "arc-license"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "SEATS"
+id = "REPLACE_WITH_KV_ID"      # wrangler kv namespace create SEATS
+
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "arc-releases"   # wrangler r2 bucket create arc-releases
+
+[vars]
+MAX_SEATS = "2"
+TOKEN_DAYS = "10"
+# Secrets (never in this file):
+#   wrangler secret put SIGNING_PRIVATE_KEY   <- server/secrets/license-signing-private.key
+#   wrangler secret put PROVIDER_API_KEY      <- Lemon Squeezy / Polar key (optional; see README)
