@@ -92,6 +92,10 @@ enum ActivityKind: Int, Comparable, CaseIterable {
 
     case launcher = 21
 
+    /// What "Copy Text" just copied (see `CopiedTextActivity`): a brief
+    /// popup above the launcher.
+    case copiedText = 22
+
     static func < (lhs: ActivityKind, rhs: ActivityKind) -> Bool {
         lhs.rawValue < rhs.rawValue
     }

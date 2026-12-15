@@ -1262,7 +1262,7 @@ final class MediaRemoteMusicService:
         // A real update supersedes any pause check still waiting.
         pendingPauseCheck = nil
 
-        let reportedElapsed =
+        var reportedElapsed =
             max(
                 payload.elapsedTimeNow
                     ?? payload.elapsedTime
@@ -1270,6 +1270,20 @@ final class MediaRemoteMusicService:
 
                 0
             )
+
+        // The moment of pausing: the stream can still carry the position
+        // from the PREVIOUS pause for an instant, which made the bar jump
+        // back and forth. Playing → paused on the same track never moves
+        // backwards, so keep where we were.
+        if
+            !isPlaying,
+            let previous = currentState,
+            previous.isPlaying,
+            previous.title == (payload.title ?? ""),
+            reportedElapsed < previous.elapsed
+        {
+            reportedElapsed = previous.elapsed
+        }
 
         baseElapsed =
             reportedElapsed

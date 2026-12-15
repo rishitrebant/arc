@@ -55,6 +55,9 @@ final class LauncherActivity: ObservableObject {
     /// the home page shows.
     var water: WaterActivity?
 
+    /// Set by `AppDelegate`: the popup showing what Copy Text copied.
+    var copiedText: CopiedTextActivity?
+
     /// Which clock the Clock page is showing.
     @Published var clockMode: ClockMode = .timer
 
@@ -593,6 +596,7 @@ final class LauncherActivity: ObservableObject {
                 Haptics.confirm()
 
                 self.flashCaptureNote("Copied \(text.count) characters")
+                self.copiedText?.show(text)
 
             } else {
                 self.flashCaptureNote("No text found")

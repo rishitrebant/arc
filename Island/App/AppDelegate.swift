@@ -68,6 +68,7 @@ final class AppDelegate:
         DownloadsActivity!
 
     private var waterActivity: WaterActivity!
+    private var copiedTextActivity: CopiedTextActivity!
 
     private var volumeActivity: VolumeActivity!
     private var cleaningActivity: CleaningActivity!
@@ -227,6 +228,13 @@ final class AppDelegate:
             waterActivity
         )
 
+        copiedTextActivity =
+            CopiedTextActivity()
+
+        activityManager.register(
+            copiedTextActivity
+        )
+
         volumeActivity =
             VolumeActivity()
 
@@ -331,6 +339,7 @@ final class AppDelegate:
             )
 
         launcherActivity.water = waterActivity
+        launcherActivity.copiedText = copiedTextActivity
 
         launcherActivity.startCleaning =
             { [weak self] in

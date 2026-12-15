@@ -71,7 +71,8 @@ enum ShelfFileStore {
         suggestedName: String?
     ) -> (url: URL, displayName: String, originalURL: URL)? {
 
-        let displayName = suggestedName ?? sourceURL.lastPathComponent
+        let rawName = suggestedName ?? sourceURL.lastPathComponent
+        let displayName = rawName.components(separatedBy: "/").last ?? rawName
         let destination = directory.appendingPathComponent(
             UUID().uuidString + "-" + displayName
         )

@@ -1183,7 +1183,7 @@ struct LauncherIslandView: View {
                     symbol: item.symbol,
                     title: item.gridTitle,
                     subtitle: subtitle(for: item),
-                    tint: item.tint,
+                    tint: item == .keepAwake && keepAwake.isOn ? .orange : item.tint,
                     isOn: item == .keepAwake && keepAwake.isOn
                 ) {
                     open(item)
@@ -1207,8 +1207,7 @@ struct LauncherIslandView: View {
         switch item {
         case .copyText: return activity.captureNote
         case .colorPicker: return activity.pickedColorHex.map { "Copied \($0)" }
-        case .keepAwake: return keepAwake.isOn ? "On" : nil
-        default: return nil
+                default: return nil
         }
     }
 
